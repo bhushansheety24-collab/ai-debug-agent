@@ -1,10 +1,10 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 5, Code Analyzer agent.**
+Autonomous AI debugging agent. **Current status: Phase 6, Error Analyzer agent.**
 A background worker checks out the exact commit of each debugging job. On
-request, an AI agent then looks for the code behind the job's error and reports
-its findings. Nothing is fixed yet. There is no authentication, so do not expose
-the API publicly.
+request, one AI agent explains the job's error, and another looks for the code
+behind it. Their findings are not combined into a diagnosis yet, and nothing is
+fixed. There is no authentication, so do not expose the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -106,7 +106,8 @@ Set in `backend/.env`, which is git-ignored. The frontend needs none.
 | `OPENROUTER_API_KEY`         | None                        | OpenRouter key, see below. Required for AI analysis                 |
 | `OPENROUTER_MODEL`           | Free models, see below      | Models in order of preference, separated by commas                  |
 | `OPENROUTER_SWITCH_SECONDS`  | `5`                         | Silence after which the next model is tried                         |
-| `OPENROUTER_TIMEOUT_SECONDS` | `60`                        | Limit for one analysis, all models included                         |
+| `OPENROUTER_TIMEOUT_SECONDS` | `60`                        | Limit for `POST /ai/analyze`, all models included                   |
+| `AGENT_TIMEOUT_SECONDS`      | `180`                       | The same limit for one attempt of an agent                          |
 | `GITHUB_TOKEN`               | None                        | Raises GitHub's API limit, see below                                |
 | `WORKSPACE_ROOT`             | `~/.debugpilot/workspaces`  | Where the worker checks out repositories                            |
 | `WORKSPACE_TTL_HOURS`        | `24`                        | How long to keep a finished job's workspace                         |
@@ -172,20 +173,22 @@ installation tokens; API calls and Git already take their token from there.
 
 All paths start with `/api/v1`.
 
-| Method and path                      | Purpose                                          |
-| ------------------------------------ | ------------------------------------------------ |
-| `GET /health`                        | Service status                                   |
-| `POST /repositories`                 | Register a public GitHub repository              |
-| `GET /repositories`                  | List repositories                                |
-| `GET /repositories/:id`              | Get one repository                               |
-| `DELETE /repositories/:id`           | Delete a repository and its jobs                 |
-| `POST /debug/jobs`                   | Create and enqueue a job                         |
-| `GET /debug/jobs`                    | List jobs                                        |
-| `GET /debug/jobs/:id`                | Get one job                                      |
-| `PATCH /debug/jobs/:id/status`       | Set the status, e.g. `{ "status": "CANCELLED" }` |
-| `POST /debug/jobs/:id/code-analysis` | Start the Code Analyzer                          |
-| `GET /debug/jobs/:id/code-analysis`  | Get its status and findings                      |
-| `POST /ai/analyze`                   | Analyse an error with AI                         |
+| Method and path                       | Purpose                                          |
+| ------------------------------------- | ------------------------------------------------ |
+| `GET /health`                         | Service status                                   |
+| `POST /repositories`                  | Register a public GitHub repository              |
+| `GET /repositories`                   | List repositories                                |
+| `GET /repositories/:id`               | Get one repository                               |
+| `DELETE /repositories/:id`            | Delete a repository and its jobs                 |
+| `POST /debug/jobs`                    | Create and enqueue a job                         |
+| `GET /debug/jobs`                     | List jobs                                        |
+| `GET /debug/jobs/:id`                 | Get one job                                      |
+| `PATCH /debug/jobs/:id/status`        | Set the status, e.g. `{ "status": "CANCELLED" }` |
+| `POST /debug/jobs/:id/error-analysis` | Start the Error Analyzer                         |
+| `GET /debug/jobs/:id/error-analysis`  | Get its status and assessment                    |
+| `POST /debug/jobs/:id/code-analysis`  | Start the Code Analyzer                          |
+| `GET /debug/jobs/:id/code-analysis`   | Get its status and findings                      |
+| `POST /ai/analyze`                    | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
 Invalid input gives `400` and an unknown ID `404`.
@@ -240,10 +243,53 @@ Statuses: `PENDING`, `QUEUED`, `ANALYZING`, `FIXING`, `TESTING`, `VERIFYING`,
 job again. A job cancelled before a worker reaches it is skipped. To re-run a
 finished job, post it again.
 
+### Error analysis
+
+`POST /debug/jobs/:id/error-analysis` takes no body and responds `202` at once.
+Poll the `GET` endpoint until `analysisStatus` is `COMPLETED` or `FAILED`:
+
+```json
+{
+  "debugJobId": "01a2a888-b5c8-71ad-af2c-ef9ffe39644a",
+  "analysisStatus": "COMPLETED",
+  "error": null,
+  "analysis": {
+    "errorType": "TypeError",
+    "category": "NULL_REFERENCE",
+    "summary": "The code read the property name of a user that is undefined.",
+    "severity": "HIGH",
+    "confidence": 0.95,
+    "origin": {
+      "filePath": "/app/src/services/profile.js",
+      "lineNumber": 6,
+      "functionName": "getUserProfile",
+      "isThirdParty": false
+    },
+    "possibleCauses": [
+      { "cause": "No user has the requested ID.", "confidence": 0.8 }
+    ],
+    "missingInformation": ["The ID that was requested"],
+    "stackFrames": []
+  }
+}
+```
+
+- `category`: `SYNTAX`, `TYPE`, `NULL_REFERENCE`, `INVALID_INPUT`, `DEPENDENCY`,
+  `CONFIGURATION`, `DATABASE`, `NETWORK`, `AUTHORIZATION`, `RESOURCE_LIMIT`,
+  `CONCURRENCY`, `ASSERTION` or `OTHER`.
+- `origin` is the stack frame where the error arose, or `null`. Its path is the one
+  in the error, not in the repository.
+- `possibleCauses` are guesses from the error alone, most likely first.
+- `stackFrames` are all frames found in the error, up to 50, in the same form as
+  `origin`. The example leaves them out.
+
+It works for every job, also without a workspace. Repeating the `POST` and
+Redis outages are handled as for the code analysis below.
+
 ### Code analysis
 
 `POST /debug/jobs/:id/code-analysis` takes no body. It responds `202` at once, and
-the worker runs the analysis, usually within a minute. Poll the `GET` endpoint
+the worker runs the analysis, which can take a few minutes with free models. Poll the `GET` endpoint
 until `analysisStatus` is `COMPLETED` or `FAILED`:
 
 ```json
@@ -276,8 +322,8 @@ until `analysisStatus` is `COMPLETED` or `FAILED`:
 Repeating the `POST` while an analysis is waiting or running changes nothing;
 afterwards it starts a new one, which replaces the result. It responds `409` if
 the job's commit is not checked out or its workspace has expired, and `503` if
-Redis is unavailable. Jobs also report `codeAnalysisStatus` and
-`codeAnalysisError`.
+Redis is unavailable. Jobs also report the status and error of
+each agent, such as `codeAnalysisStatus` and `codeAnalysisError`.
 
 ### AI analysis
 
@@ -370,6 +416,23 @@ Do not point installations with different databases at the same `WORKSPACE_ROOT`
 each would remove the other's workspaces. Keep it outside this project, so that
 its tools do not pick up the checked-out files.
 
+## How the Error Analyzer works
+
+The agent is in `src/ai/agents/error-analyzer`, a LangGraph graph: `START ->
+parseError -> analyzeError -> validateAssessment -> END`.
+
+1. **Parse.** Secrets in the error are masked, then its stack frames are read by
+   code, without AI. JavaScript, Python, Java, C#, Go, Ruby, PHP, Rust and
+   compiler messages are supported. Frames of libraries are
+   marked, in Java and C# only for well-known packages.
+2. **Analyze.** The model gets the error, its frames and the languages and
+   frameworks found by the scanner. It gets no source code.
+3. **Validate.** The answer must match the schema. The model names the origin by
+   the number of a frame, so it cannot make up a location.
+
+What the agents have in common, such as their queues, retries and storage, is in
+`src/ai/agents/shared`.
+
 ## How the Code Analyzer works
 
 The agent is in `src/ai/agents/code-analyzer`, a LangGraph graph: `START ->
@@ -415,10 +478,13 @@ curl -X POST http://localhost:3000/api/v1/debug/jobs \
 curl http://localhost:3000/api/v1/debug/jobs/<job id>   # COMPLETED, with the scan
 ```
 
-Once the job is `COMPLETED`, run the Code Analyzer. The worker needs
-`OPENROUTER_API_KEY` for it:
+Once the job is `COMPLETED`, run the agents. The worker needs `OPENROUTER_API_KEY`
+for them:
 
 ```bash
+curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/error-analysis
+curl http://localhost:3000/api/v1/debug/jobs/<job id>/error-analysis  # repeat until COMPLETED
+
 curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis
 curl http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis   # repeat until COMPLETED
 ```

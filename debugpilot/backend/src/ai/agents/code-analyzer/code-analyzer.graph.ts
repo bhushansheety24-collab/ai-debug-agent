@@ -2,15 +2,18 @@ import { END, START, StateGraph, StateSchema } from '@langchain/langgraph';
 import { z } from 'zod';
 import type { OpenRouterService } from '../../services/openrouter.service.js';
 import {
+  agentTimeoutMs,
+  type RepositoryMetadata,
+} from '../shared/analysis-agent.js';
+import {
   codeFindingsJsonSchema,
   parseCodeFindings,
   type CodeAnalysis,
 } from './code-analysis.schema.js';
-import { redactSecrets } from './redact-secrets.js';
+import { redactSecrets } from '../shared/redact-secrets.js';
 import type {
   RelevantFile,
   RelevantFilesService,
-  RepositoryMetadata,
 } from './relevant-files.service.js';
 
 const SYSTEM_PROMPT = `You are the Code Analyzer of a debugging system. Inspect source code for issues that could cause or contribute to a reported error.
@@ -49,6 +52,7 @@ export function createCodeAnalyzerGraph(
   relevantFiles: RelevantFilesService,
   openRouter: OpenRouterService,
 ) {
+  const timeoutMs = agentTimeoutMs();
   const selectFiles = async (state: State): Promise<Update> => {
     const files = await relevantFiles.find(
       state.workspace,
@@ -71,6 +75,7 @@ export function createCodeAnalyzerGraph(
         files: state.files,
       }),
       responseSchema: { name: 'code_findings', schema: codeFindingsJsonSchema },
+      timeoutMs,
     }),
   });
 

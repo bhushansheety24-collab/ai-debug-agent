@@ -9,6 +9,7 @@ import { Redis } from 'ioredis';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { CODE_ANALYSIS_QUEUE } from '../src/ai/agents/code-analyzer/code-analysis.queue.js';
+import { ERROR_ANALYSIS_QUEUE } from '../src/ai/agents/error-analyzer/error-analysis.queue.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { GitService } from '../src/checkout/git.service.js';
@@ -24,7 +25,7 @@ const TEST_REDIS_URL =
 const JOBS_URL = '/api/v1/debug/jobs';
 
 // Real PostgreSQL, Redis and Git. Only the requests to OpenRouter are mocked.
-describe('Code analysis (e2e)', () => {
+describe('Agents (e2e)', () => {
   let app: INestApplication<App>;
   let workerApp: INestApplicationContext;
   let redis: Redis;
@@ -86,7 +87,7 @@ describe('Code analysis (e2e)', () => {
     process.env['WORKSPACE_ROOT'] = join(temp, 'workspaces');
 
     redis = new Redis(TEST_REDIS_URL, { maxRetriesPerRequest: null });
-    queues = [DEBUG_JOBS_QUEUE, CODE_ANALYSIS_QUEUE].map(
+    queues = [DEBUG_JOBS_QUEUE, CODE_ANALYSIS_QUEUE, ERROR_ANALYSIS_QUEUE].map(
       (name) => new Queue(name, { connection: redis }),
     );
     for (const queue of queues) await queue.obliterate({ force: true });
@@ -216,5 +217,53 @@ describe('Code analysis (e2e)', () => {
     rmSync(join(temp, 'workspaces', id), { recursive: true });
     await http().post(analysisUrl(id)).expect(202);
     expect((await waitFor(id, 'FAILED')).error).toMatch(/no longer exists/);
+  });
+
+  it('analyses the error of a job, even without a workspace', async () => {
+    const id = await submitJob();
+    await workerApp.get(WorkspaceManager, { strict: false }).remove(id);
+    const assessment = {
+      errorType: 'TypeError',
+      category: 'NULL_REFERENCE',
+      summary: 'Something was undefined.',
+      severity: 'HIGH',
+      confidence: 0.8,
+      possibleCauses: [{ cause: 'No user was passed.', confidence: 0.6 }],
+      missingInformation: [],
+    };
+    reply(JSON.stringify({ ...assessment, originFrame: 0 }));
+    const url = `${JOBS_URL}/${id}/error-analysis`;
+    const { body: accepted } = await http().post(url).expect(202);
+    expect(accepted).toEqual({
+      debugJobId: id,
+      analysisStatus: 'QUEUED',
+      error: null,
+      analysis: null,
+    });
+    const frame = {
+      filePath: '/app/src/user.js',
+      lineNumber: 2,
+      functionName: 'greet',
+      isThirdParty: false,
+    };
+    await vi.waitFor(
+      async () =>
+        expect((await http().get(url)).body).toEqual({
+          debugJobId: id,
+          analysisStatus: 'COMPLETED',
+          error: null,
+          analysis: { ...assessment, origin: frame, stackFrames: [frame] },
+        }),
+      { timeout: 10_000, interval: 50 },
+    );
+
+    // The agents do not affect each other.
+    const { body: job } = await http().get(`${JOBS_URL}/${id}`);
+    expect(job).toMatchObject({
+      errorAnalysisStatus: 'COMPLETED',
+      codeAnalysisStatus: 'NOT_STARTED',
+    });
+    expect(job).not.toHaveProperty('errorAnalysis');
+    await http().post(`${JOBS_URL}/${randomUUID()}/error-analysis`).expect(404);
   });
 });

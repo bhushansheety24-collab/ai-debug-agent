@@ -1,0 +1,51 @@
+import { NotFoundException } from '@nestjs/common';
+import type { DebugJob } from '../../../debug-jobs/debug-job-status.js';
+import type { AnalysisState, AnalysisStore } from './analysis-store.js';
+import type { AnalysisQueue } from './analysis.queue.js';
+
+/** Lets the API request an agent's analysis, which runs in the worker. */
+export class AnalysisRequests {
+  constructor(
+    private readonly store: AnalysisStore,
+    private readonly queue: AnalysisQueue,
+  ) {}
+
+  /**
+   * Enqueues an analysis, unless one is already waiting or running. `check` may
+   * throw to refuse a job.
+   */
+  async request(
+    debugJobId: string,
+    check?: (job: DebugJob) => void,
+  ): Promise<AnalysisState> {
+    const job = await this.findJob(debugJobId);
+    check?.(job);
+    const previous = this.store.stateOf(job);
+    const isPending =
+      previous.status === 'QUEUED' || previous.status === 'IN_PROGRESS';
+    let current = previous;
+    if (!isPending) {
+      // Stored first, because the worker acts only on QUEUED analyses.
+      current = { status: 'QUEUED', error: null, result: null };
+      await this.store.set(job.id, current);
+    }
+    try {
+      // Also when pending: brings back an entry lost with Redis data.
+      await this.queue.add(job.id);
+    } catch (error) {
+      if (!isPending) await this.store.set(job.id, previous);
+      throw error;
+    }
+    return current;
+  }
+
+  async find(debugJobId: string): Promise<AnalysisState> {
+    return this.store.stateOf(await this.findJob(debugJobId));
+  }
+
+  private async findJob(id: string): Promise<DebugJob> {
+    const job = await this.store.findJob(id);
+    if (!job) throw new NotFoundException(`Debug job ${id} not found`);
+    return job;
+  }
+}

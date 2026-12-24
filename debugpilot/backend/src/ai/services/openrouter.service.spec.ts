@@ -1,3 +1,7 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { Logger } from '@nestjs/common';
 import { DEFAULT_MODELS, OpenRouterService } from './openrouter.service.js';
 
@@ -276,6 +280,53 @@ describe('OpenRouterService', () => {
     );
     await expect(complete()).rejects.toMatchObject({ reason: 'TIMEOUT' });
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('lets a request set its own time limit', async () => {
+    stream([0, event({ choices: [{ delta: { content: 'a' } }] })]);
+    const startedAt = Date.now();
+    await expect(
+      new OpenRouterService().complete({ ...request, timeoutMs: 200 }),
+    ).rejects.toMatchObject({
+      reason: 'TIMEOUT',
+      detail: 'no complete answer within 200ms',
+    });
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+  });
+
+  it('keeps its time limit when garbage is collected meanwhile', async () => {
+    vi.stubEnv('OPENROUTER_TIMEOUT_SECONDS', '1');
+    // A real connection, because the signal must reach it.
+    const closed = vi.fn();
+    const server = createServer((incoming, response) => {
+      incoming.resume();
+      const timer = setInterval(() => {
+        response.write(event({ choices: [{ delta: { content: 'a' } }] }));
+      }, 100);
+      response.on('close', () => {
+        clearInterval(timer);
+        closed();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const { port } = server.address() as AddressInfo;
+    vi.unstubAllGlobals();
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) =>
+      realFetch(`http://127.0.0.1:${port}`, init),
+    );
+    setFlagsFromString('--expose-gc');
+    const collect = setInterval(runInNewContext('gc') as () => void, 50);
+    try {
+      const startedAt = Date.now();
+      await expect(complete()).rejects.toMatchObject({ reason: 'TIMEOUT' });
+      expect(Date.now() - startedAt).toBeLessThan(2_000);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+    } finally {
+      clearInterval(collect);
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   it('never reveals the API key in errors or logs', async () => {

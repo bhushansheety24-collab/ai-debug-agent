@@ -18,13 +18,18 @@ import { PaginationDto } from '../common/pagination.dto.js';
 import { UpdateDebugJobStatusDto } from './dto/update-debug-job-status.dto.js';
 
 /**
- * Leaves out the server's directory layout, and the code analysis, which has
- * its own endpoint.
+ * Leaves out the server's directory layout, and the results of the agents,
+ * which have their own endpoints.
  */
 function toResponse(
   job: DebugJob,
-): Omit<DebugJob, 'workspacePath' | 'codeAnalysis'> {
-  const { workspacePath: _, codeAnalysis: __, ...response } = job;
+): Omit<DebugJob, 'workspacePath' | 'codeAnalysis' | 'errorAnalysis'> {
+  const {
+    workspacePath: _,
+    codeAnalysis: __,
+    errorAnalysis: ___,
+    ...response
+  } = job;
   return response;
 }
 

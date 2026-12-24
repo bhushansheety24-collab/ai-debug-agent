@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { RepositoryMetadata } from '../shared/analysis-agent.js';
 import { findErrorClues, type ErrorClues } from './error-clues.js';
-import { redactSecrets } from './redact-secrets.js';
+import { redactSecrets } from '../shared/redact-secrets.js';
 import {
   findDefinitions,
   findImports,
@@ -22,14 +23,6 @@ const CONTEXT_LINES = 30;
 const MAX_FOCUS_LINES = 6;
 const MAX_OUTLINE = 60;
 const ENTRY_POINT = /^(index|main|app|server|cli|program)$/i;
-
-/** The parts of the repository scanner's result that are used. */
-export interface RepositoryMetadata {
-  languages: string[];
-  frameworks: string[];
-  sourceDirectories: string[];
-  testDirectories: string[];
-}
 
 /** What the model gets to see of one file. */
 export interface RelevantFile {

@@ -38,7 +38,7 @@ enum CheckoutStatus {
   Failed = "FAILED"
 }
 
-enum CodeAnalysisStatus {
+enum AnalysisStatus {
   @@type("pg/text@1")
   NotStarted = "NOT_STARTED"
   Queued = "QUEUED"
@@ -95,10 +95,13 @@ model DebugJob {
   workspaceSizeBytes BigInt(as: number)?
   workspaceFileCount Int?
   repositoryScan     Json(storage: jsonb)?
-  // Result of the Code Analyzer agent, null unless its status is COMPLETED.
+  // Results of the agents, null unless their status is COMPLETED.
   codeAnalysis       Json(storage: jsonb)?
-  codeAnalysisStatus CodeAnalysisStatus    @default(NotStarted)
+  codeAnalysisStatus AnalysisStatus    @default(NotStarted)
   codeAnalysisError  String?
+  errorAnalysis       Json(storage: jsonb)?
+  errorAnalysisStatus AnalysisStatus    @default(NotStarted)
+  errorAnalysisError  String?
   status             DebugJobStatus        @default(Pending)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @default(now()) @onCreate(now()) @onUpdate(now())

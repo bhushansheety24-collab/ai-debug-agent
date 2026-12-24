@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CodeAnalysisApiModule } from './ai/agents/code-analyzer/code-analyzer.module.js';
+import { ErrorAnalysisApiModule } from './ai/agents/error-analyzer/error-analyzer.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { DebugJobsModule } from './debug-jobs/debug-jobs.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -13,6 +14,7 @@ import { RepositoriesModule } from './repositories/repositories.module.js';
     DebugJobsModule,
     AiModule,
     CodeAnalysisApiModule,
+    ErrorAnalysisApiModule,
   ],
   controllers: [HealthController],
 })

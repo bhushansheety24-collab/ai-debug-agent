@@ -1,0 +1,239 @@
+[
+  {
+    "id": "column.public.debug_jobs.errorAnalysis",
+    "label": "Add column \"errorAnalysis\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "errorAnalysis",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"errorAnalysis\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysis"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"errorAnalysis\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"errorAnalysis\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"errorAnalysis\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"errorAnalysis\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysis"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"errorAnalysis\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"errorAnalysis\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysis",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.errorAnalysisError",
+    "label": "Add column \"errorAnalysisError\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "errorAnalysisError",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"errorAnalysisError\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisError"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"errorAnalysisError\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"errorAnalysisError\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"errorAnalysisError\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"errorAnalysisError\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisError"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"errorAnalysisError\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"errorAnalysisError\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisError",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.errorAnalysisStatus",
+    "label": "Add column \"errorAnalysisStatus\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "errorAnalysisStatus",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"errorAnalysisStatus\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisStatus"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"errorAnalysisStatus\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"errorAnalysisStatus\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"errorAnalysisStatus\" text DEFAULT 'NOT_STARTED' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"errorAnalysisStatus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisStatus"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"errorAnalysisStatus\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"errorAnalysisStatus\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisStatus",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"errorAnalysisStatus\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "errorAnalysisStatus",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.debug_jobs.debug_jobs_errorAnalysisStatus_check_2cd5b553",
+    "label": "Add check constraint \"debug_jobs_errorAnalysisStatus_check_2cd5b553\" on \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "debug_jobs_errorAnalysisStatus_check_2cd5b553",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"debug_jobs_errorAnalysisStatus_check_2cd5b553\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "debug_jobs_errorAnalysisStatus_check_2cd5b553",
+          "public",
+          "\"public\".\"debug_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"debug_jobs_errorAnalysisStatus_check_2cd5b553\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"debug_jobs_errorAnalysisStatus_check_2cd5b553\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD CONSTRAINT \"debug_jobs_errorAnalysisStatus_check_2cd5b553\" CHECK (\"errorAnalysisStatus\" IN ('NOT_STARTED', 'QUEUED', 'IN_PROGRESS', 'COMPLETED', 'FAILED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"debug_jobs_errorAnalysisStatus_check_2cd5b553\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "debug_jobs_errorAnalysisStatus_check_2cd5b553",
+          "public",
+          "\"public\".\"debug_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

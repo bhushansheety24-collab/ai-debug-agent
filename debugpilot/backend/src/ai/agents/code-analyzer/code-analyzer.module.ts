@@ -3,9 +3,11 @@ import { CheckoutModule } from '../../../checkout/checkout.module.js';
 import { PrismaModule } from '../../../prisma/prisma.module.js';
 import { AiModule } from '../../ai.module.js';
 import { CodeAnalysisController } from './code-analysis.controller.js';
-import { CodeAnalysisQueue } from './code-analysis.queue.js';
+import {
+  CodeAnalysisQueue,
+  CodeAnalysisWorker,
+} from './code-analysis.queue.js';
 import { CodeAnalysisService } from './code-analysis.service.js';
-import { CodeAnalysisWorker } from './code-analysis.worker.js';
 import { CodeAnalyzerAgent } from './code-analyzer.agent.js';
 import { RelevantFilesService } from './relevant-files.service.js';
 import { WorkspaceReader } from './workspace-reader.js';

@@ -26,6 +26,8 @@ export interface CompletionRequest {
   user: string;
   /** JSON Schema that models with structured output support will follow. */
   responseSchema: { name: string; schema: Record<string, unknown> };
+  /** Limit for all models together, instead of OPENROUTER_TIMEOUT_SECONDS. */
+  timeoutMs?: number;
 }
 
 // Only what is used; everything else OpenRouter sends is ignored.
@@ -80,17 +82,16 @@ export class OpenRouterService {
     }
     const models = configuredModels();
     const attempts = Math.max(MIN_ATTEMPTS, models.length);
-    const deadline = Date.now() + this.timeoutMs;
-    const signal = AbortSignal.timeout(this.timeoutMs);
+    const deadline = Date.now() + (request.timeoutMs ?? this.timeoutMs);
 
     for (let attempt = 1; ; attempt++) {
       const model = models[(attempt - 1) % models.length]!;
-      const result = await this.attempt(request, apiKey, model, signal);
+      const result = await this.attempt(request, apiKey, model, deadline);
       if ('content' in result) return result.content;
 
       const { error, status } = result;
       // A rejected key is rejected for every model.
-      if (signal.aborted || status === 401) throw error;
+      if (Date.now() >= deadline || status === 401) throw error;
       let delayMs = 0;
       if (attempt >= models.length) {
         // Every model has failed. Waiting helps only with temporary limits.
@@ -119,30 +120,48 @@ export class OpenRouterService {
     request: CompletionRequest,
     apiKey: string,
     model: string,
-    signal: AbortSignal,
+    deadline: number,
   ): Promise<{ content: string } | Failure> {
-    const silence = new AbortController();
-    const timer = setTimeout(() => silence.abort(), this.switchMs);
-    try {
-      return await this.send(
-        request,
-        apiKey,
-        model,
-        AbortSignal.any([signal, silence.signal]),
-        () => timer.refresh(),
+    // fetch and AbortSignal.any() hold signals so weakly that garbage collection
+    // can make them miss an abort. So the limits are enforced here as well.
+    const abort = new AbortController();
+    const aborted = new Promise<never>((_resolve, reject) => {
+      abort.signal.addEventListener('abort', () =>
+        reject(new Error('Aborted')),
       );
+    });
+    aborted.catch(() => {});
+    let timeout: string | undefined;
+    const stop = (reason: string) => {
+      timeout ??= reason;
+      abort.abort();
+    };
+    const silence = setTimeout(
+      () => stop(`no response for ${this.switchMs}ms`),
+      this.switchMs,
+    );
+    const total = setTimeout(
+      () =>
+        stop(
+          `no complete answer within ${request.timeoutMs ?? this.timeoutMs}ms`,
+        ),
+      deadline - Date.now(),
+    );
+    try {
+      return await Promise.race([
+        this.send(request, apiKey, model, abort.signal, () =>
+          silence.refresh(),
+        ),
+        aborted,
+      ]);
     } catch (error) {
       if (error instanceof AiError) return { error };
-      if (signal.aborted || silence.signal.aborted) {
+      if (timeout) {
         return {
           error: new AiError(
             'TIMEOUT',
             'The AI service took too long to answer',
-            {
-              detail: signal.aborted
-                ? `no complete answer within ${this.timeoutMs}ms`
-                : `no response for ${this.switchMs}ms`,
-            },
+            { detail: timeout },
           ),
         };
       }
@@ -156,9 +175,10 @@ export class OpenRouterService {
         }),
       };
     } finally {
-      clearTimeout(timer);
+      clearTimeout(silence);
+      clearTimeout(total);
       // Closes the connection if the answer was abandoned half-way.
-      silence.abort();
+      abort.abort();
     }
   }
 
@@ -210,7 +230,7 @@ export class OpenRouterService {
 
     let content = '';
     let finishReason: string | undefined;
-    for await (const data of readEvents(response)) {
+    for await (const data of readEvents(response, signal)) {
       onActivity();
       if (data === '[DONE]') break;
       const event = parseEvent(data);
@@ -255,12 +275,20 @@ function configuredModels(): string[] {
  * Yields the data of each server-sent event. Comments, which OpenRouter sends
  * while a model is still silent, are skipped.
  */
-async function* readEvents(response: Response): AsyncGenerator<string> {
-  if (!response.body) return;
+async function* readEvents(
+  { body }: Response,
+  signal: AbortSignal,
+): AsyncGenerator<string> {
+  if (!body) return;
+  const reader = body.getReader();
+  // Closes the connection, also when the answer is abandoned half-way.
+  signal.addEventListener('abort', () => void reader.cancel().catch(() => {}));
   const decoder = new TextDecoder();
   let buffer = '';
-  for await (const chunk of response.body) {
-    buffer += decoder.decode(chunk as Uint8Array, { stream: true });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop()!;
     for (const line of lines) {

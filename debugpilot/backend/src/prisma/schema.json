@@ -21,28 +21,7 @@
     "namespaces": {
       "public": {
         "enum": {
-          "CheckoutStatus": {
-            "codecId": "pg/text@1",
-            "members": [
-              {
-                "name": "NotStarted",
-                "value": "NOT_STARTED"
-              },
-              {
-                "name": "InProgress",
-                "value": "IN_PROGRESS"
-              },
-              {
-                "name": "CheckedOut",
-                "value": "CHECKED_OUT"
-              },
-              {
-                "name": "Failed",
-                "value": "FAILED"
-              }
-            ]
-          },
-          "CodeAnalysisStatus": {
+          "AnalysisStatus": {
             "codecId": "pg/text@1",
             "members": [
               {
@@ -60,6 +39,27 @@
               {
                 "name": "Completed",
                 "value": "COMPLETED"
+              },
+              {
+                "name": "Failed",
+                "value": "FAILED"
+              }
+            ]
+          },
+          "CheckoutStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "NotStarted",
+                "value": "NOT_STARTED"
+              },
+              {
+                "name": "InProgress",
+                "value": "IN_PROGRESS"
+              },
+              {
+                "name": "CheckedOut",
+                "value": "CHECKED_OUT"
               },
               {
                 "name": "Failed",
@@ -198,7 +198,7 @@
                 },
                 "valueSet": {
                   "entityKind": "enum",
-                  "entityName": "CodeAnalysisStatus",
+                  "entityName": "AnalysisStatus",
                   "namespaceId": "public",
                   "plane": "domain"
                 }
@@ -218,6 +218,33 @@
                   "typeParams": {
                     "precision": 3
                   }
+                }
+              },
+              "errorAnalysis": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "errorAnalysisError": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "errorAnalysisStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "AnalysisStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
                 }
               },
               "errorMessage": {
@@ -336,6 +363,15 @@
                 },
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "errorAnalysis": {
+                  "column": "errorAnalysis"
+                },
+                "errorAnalysisError": {
+                  "column": "errorAnalysisError"
+                },
+                "errorAnalysisStatus": {
+                  "column": "errorAnalysisStatus"
                 },
                 "errorMessage": {
                   "column": "errorMessage"
@@ -613,6 +649,11 @@
                   "prefix": "debug_jobs_codeAnalysisStatus_check"
                 },
                 {
+                  "expression": "\"errorAnalysisStatus\" IN ('NOT_STARTED', 'QUEUED', 'IN_PROGRESS', 'COMPLETED', 'FAILED')",
+                  "name": "debug_jobs_errorAnalysisStatus_check_2cd5b553",
+                  "prefix": "debug_jobs_errorAnalysisStatus_check"
+                },
+                {
                   "expression": "\"status\" IN ('PENDING', 'QUEUED', 'ANALYZING', 'FIXING', 'TESTING', 'VERIFYING', 'AWAITING_APPROVAL', 'APPROVED', 'REJECTED', 'APPLYING', 'PR_CREATED', 'FAILED', 'CANCELLED', 'COMPLETED')",
                   "name": "debug_jobs_status_check_e662dfe9",
                   "prefix": "debug_jobs_status_check"
@@ -664,7 +705,7 @@
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
-                    "entityName": "CodeAnalysisStatus",
+                    "entityName": "AnalysisStatus",
                     "namespaceId": "public",
                     "plane": "storage"
                   }
@@ -684,6 +725,31 @@
                   "nullable": false,
                   "typeParams": {
                     "precision": 3
+                  }
+                },
+                "errorAnalysis": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "errorAnalysisError": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "errorAnalysisStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "NOT_STARTED"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AnalysisStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
                   }
                 },
                 "errorMessage": {
@@ -968,22 +1034,22 @@
             }
           },
           "valueSet": {
-            "CheckoutStatus": {
-              "kind": "valueSet",
-              "values": [
-                "NOT_STARTED",
-                "IN_PROGRESS",
-                "CHECKED_OUT",
-                "FAILED"
-              ]
-            },
-            "CodeAnalysisStatus": {
+            "AnalysisStatus": {
               "kind": "valueSet",
               "values": [
                 "NOT_STARTED",
                 "QUEUED",
                 "IN_PROGRESS",
                 "COMPLETED",
+                "FAILED"
+              ]
+            },
+            "CheckoutStatus": {
+              "kind": "valueSet",
+              "values": [
+                "NOT_STARTED",
+                "IN_PROGRESS",
+                "CHECKED_OUT",
                 "FAILED"
               ]
             },
@@ -1020,7 +1086,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a6dd474b31cd34c55d808543eaa66315eab6b1a66e7e5af88b41d244a16e0113"
+    "storageHash": "f249e240b6520a0229820736950e5f064625c0a0b0987c3e1056be23307a25f9"
   },
   "execution": {
     "executionHash": "333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac",

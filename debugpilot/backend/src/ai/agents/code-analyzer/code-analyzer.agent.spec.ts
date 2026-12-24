@@ -6,9 +6,10 @@ import type { WorkspaceManager } from '../../../checkout/workspace.manager.js';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
 import type { OpenRouterService } from '../../services/openrouter.service.js';
 import { AiError } from '../../types/ai-error.js';
-import type { CodeAnalysisPayload } from './code-analysis.queue.js';
-import { CodeAnalysisWorker } from './code-analysis.worker.js';
-import { CodeAnalysisError, CodeAnalyzerAgent } from './code-analyzer.agent.js';
+import { AnalysisError } from '../shared/analysis-agent.js';
+import type { AnalysisPayload } from '../shared/analysis.queue.js';
+import { CodeAnalysisWorker } from './code-analysis.queue.js';
+import { CodeAnalyzerAgent } from './code-analyzer.agent.js';
 import { RelevantFilesService } from './relevant-files.service.js';
 import { WorkspaceReader } from './workspace-reader.js';
 
@@ -136,7 +137,7 @@ describe('CodeAnalysisWorker', () => {
     ({
       data: { debugJobId: 'job-1' },
       finishedOn: finished ? 1 : undefined,
-    }) as Job<CodeAnalysisPayload>;
+    }) as Job<AnalysisPayload>;
 
   it('retries OpenRouter failures, then records them', async () => {
     const { agent, complete, updates } = setup();
@@ -157,11 +158,11 @@ describe('CodeAnalysisWorker', () => {
     const worker = new CodeAnalysisWorker(agent);
     complete.mockRejectedValue(new AiError('NOT_CONFIGURED', 'Not set up'));
     await expect(worker.process(queueJob(false))).rejects.toEqual(
-      new CodeAnalysisError('Not set up'),
+      new AnalysisError('Not set up'),
     );
     locate.mockResolvedValue(null);
     await expect(worker.process(queueJob(false))).rejects.toThrow(
-      CodeAnalysisError,
+      AnalysisError,
     );
   });
 

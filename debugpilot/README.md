@@ -1,9 +1,10 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 3, GitHub repository integration.**
-A background worker checks out the exact commit of each job and describes the
-repository. It does not debug anything yet. There is no authentication, so do
-not expose the API publicly.
+Autonomous AI debugging agent. **Current status: Phase 4, AI debugging engine foundation.**
+An endpoint sends an error to an AI model and returns a validated analysis. It
+is not connected to debugging jobs yet: a background worker checks out the exact
+commit of each job and describes the repository, but does not debug it. There is
+no authentication, so do not expose the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -11,6 +12,7 @@ not expose the API publicly.
 | `backend`  | NestJS, TypeScript, REST API          |
 | Database   | PostgreSQL, Prisma ORM 8              |
 | Job queue  | Redis, BullMQ                         |
+| AI         | OpenRouter, LangGraph.js, Zod         |
 | `docs`     | [Database guide](docs/database.md)    |
 
 ## Requirements
@@ -96,22 +98,47 @@ npm run dev             # http://localhost:5173
 
 Set in `backend/.env`, which is git-ignored. The frontend needs none.
 
-| Variable               | Default                     | Description                                                         |
-| ---------------------- | --------------------------- | ------------------------------------------------------------------- |
-| `DATABASE_URL`         | Required                    | PostgreSQL connection string                                        |
-| `REDIS_URL`            | `redis://localhost:6379`    | Redis connection string                                             |
-| `PORT`                 | `3000`                      | API port                                                            |
-| `GITHUB_TOKEN`         | None                        | Raises GitHub's API limit, see below                                |
-| `WORKSPACE_ROOT`       | `~/.debugpilot/workspaces`  | Where the worker checks out repositories                            |
-| `WORKSPACE_TTL_HOURS`  | `24`                        | How long to keep a finished job's workspace                         |
-| `GIT_TIMEOUT_SECONDS`  | `120`                       | Limit for each Git command, including the download                  |
-| `MAX_REPOSITORY_MB`    | `500`                       | Limit for the download, and for the files of the commit             |
-| `MAX_REPOSITORY_FILES` | `50000`                     | Limit for the number of files                                       |
-| `MAX_SCAN_FILE_KB`     | `1024`                      | Larger files are not read by the scanner                            |
-| `TEST_REDIS_URL`       | `redis://localhost:6379/15` | Redis for `test:e2e`. Its `debug-jobs` queue is erased by the tests |
+| Variable                     | Default                     | Description                                                         |
+| ---------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| `DATABASE_URL`               | Required                    | PostgreSQL connection string                                        |
+| `REDIS_URL`                  | `redis://localhost:6379`    | Redis connection string                                             |
+| `PORT`                       | `3000`                      | API port                                                            |
+| `OPENROUTER_API_KEY`         | None                        | OpenRouter key, see below. Required for AI analysis                 |
+| `OPENROUTER_MODEL`           | None                        | OpenRouter model ID. Required for AI analysis                       |
+| `OPENROUTER_TIMEOUT_SECONDS` | `60`                        | Limit for one analysis, including retries                           |
+| `GITHUB_TOKEN`               | None                        | Raises GitHub's API limit, see below                                |
+| `WORKSPACE_ROOT`             | `~/.debugpilot/workspaces`  | Where the worker checks out repositories                            |
+| `WORKSPACE_TTL_HOURS`        | `24`                        | How long to keep a finished job's workspace                         |
+| `GIT_TIMEOUT_SECONDS`        | `120`                       | Limit for each Git command, including the download                  |
+| `MAX_REPOSITORY_MB`          | `500`                       | Limit for the download, and for the files of the commit             |
+| `MAX_REPOSITORY_FILES`       | `50000`                     | Limit for the number of files                                       |
+| `MAX_SCAN_FILE_KB`           | `1024`                      | Larger files are not read by the scanner                            |
+| `TEST_REDIS_URL`             | `redis://localhost:6379/15` | Redis for `test:e2e`. Its `debug-jobs` queue is erased by the tests |
 
 Behind an HTTP proxy, set `HTTPS_PROXY` and also `NODE_USE_ENV_PROXY=1`, which
 Node.js needs in order to use it.
+
+## OpenRouter
+
+Everything except `POST /ai/analyze` works without this.
+
+1. Create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
+   Set a credit limit on it, because the endpoint has no authentication and each
+   call may cost money.
+2. Choose a model at [openrouter.ai/models](https://openrouter.ai/models),
+   preferably one that supports structured outputs, and copy its ID
+   (`vendor/model`).
+3. Set both in `backend/.env` and restart the API:
+
+   ```bash
+   OPENROUTER_API_KEY=<your key>
+   OPENROUTER_MODEL=<vendor/model>
+   ```
+
+The key stays in the backend and is removed from log messages. The submitted
+error and code are sent to OpenRouter and the provider of the model, so do not
+submit secrets. LangGraph also sends them to LangSmith if you set
+`LANGSMITH_TRACING=true`.
 
 ## GitHub integration
 
@@ -140,6 +167,7 @@ All paths start with `/api/v1`.
 | `GET /debug/jobs`              | List jobs                                        |
 | `GET /debug/jobs/:id`          | Get one job                                      |
 | `PATCH /debug/jobs/:id/status` | Set the status, e.g. `{ "status": "CANCELLED" }` |
+| `POST /ai/analyze`             | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
 Invalid input gives `400` and an unknown ID `404`.
@@ -193,6 +221,49 @@ Statuses: `PENDING`, `QUEUED`, `ANALYZING`, `FIXING`, `TESTING`, `VERIFYING`,
 `PATCH` accepts any of them and only records the status: it does not enqueue the
 job again. A job cancelled before a worker reaches it is skipped. To re-run a
 finished job, post it again.
+
+### AI analysis
+
+`POST /ai/analyze` takes an error message (up to 20,000 characters) and
+optionally a code snippet (up to 50,000) and its language (up to 50). The whole
+request may be at most 100 KB.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/ai/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{"errorMessage":"TypeError: Cannot read properties of undefined (reading '"'name'"')","codeSnippet":"const user = users.find((u) => u.id === id);\nreturn user.name;","language":"TypeScript"}'
+```
+
+It responds `200` with an answer in this form:
+
+```json
+{
+  "success": true,
+  "summary": "No user has the given ID, so user is undefined.",
+  "reasoning": "find returns undefined when nothing matches, and user.name is read without a check.",
+  "confidence": 0.9,
+  "suggestedActions": ["Handle the case where no user is found"]
+}
+```
+
+`success` is `false` if the input was not enough to find a likely cause.
+`confidence` is the model's own estimate from 0 to 1. The answer can be wrong.
+
+Failures have the form `{ "statusCode", "error", "message" }`:
+
+| Status | `error`            | Meaning                                                 |
+| ------ | ------------------ | ------------------------------------------------------- |
+| `502`  | `INVALID_RESPONSE` | The model's answer was malformed or incomplete          |
+| `502`  | `UNAVAILABLE`      | OpenRouter failed, or rejected the key, model or credit |
+| `503`  | `NOT_CONFIGURED`   | The key or model is not set                             |
+| `503`  | `RATE_LIMITED`     | Try again later, after `Retry-After` seconds if present |
+| `504`  | `TIMEOUT`          | No answer in time                                       |
+
+The API log has the exact cause and the duration of each analysis. Rate limits
+and overloads are tried up to three times within the time limit.
+
+The analysis is a LangGraph graph, `START -> aiOrchestrator -> validateResponse
+-> END`. To add an agent, see `src/ai/graph/debugging.graph.ts`.
 
 ## How jobs are processed
 

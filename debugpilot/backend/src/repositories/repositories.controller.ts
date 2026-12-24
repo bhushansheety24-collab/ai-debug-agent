@@ -46,6 +46,13 @@ export class RepositoriesController {
     return this.repositories.findOne(id);
   }
 
+  @Get(':id/latest-commit')
+  latestCommit(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ branch: string; sha: string }> {
+    return this.repositories.latestCommit(id);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {

@@ -8,5 +8,6 @@ import { ReviewsService } from './reviews.service.js';
   imports: [PrismaModule],
   controllers: [ReviewsController],
   providers: [ReviewsService],
+  exports: [ReviewsService],
 })
 export class ReviewsModule {}

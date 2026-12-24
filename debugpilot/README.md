@@ -111,7 +111,7 @@ Set in `backend/.env`, which is git-ignored. The frontend needs none.
 | `OPENROUTER_SWITCH_SECONDS`  | `5`                         | Silence after which the next model is tried                         |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60`                        | Limit for `POST /ai/analyze`, all models included                   |
 | `AGENT_TIMEOUT_SECONDS`      | `180`                       | The same limit for one attempt of an agent                          |
-| `GITHUB_TOKEN`               | None                        | Raises GitHub's API limit, see below                                |
+| `GITHUB_TOKEN`               | None                        | Needed for pull requests; raises GitHub's API limit, see below      |
 | `WORKSPACE_ROOT`             | `~/.debugpilot/workspaces`  | Where the worker checks out repositories                            |
 | `WORKSPACE_TTL_HOURS`        | `24`                        | How long to keep a finished job's workspace                         |
 | `GIT_TIMEOUT_SECONDS`        | `120`                       | Limit for each Git command, including the download                  |
@@ -167,10 +167,14 @@ which leaves fewer models. LangGraph also sends them to LangSmith if you set
 ## GitHub integration
 
 Public repositories need no setup. Without a token, GitHub allows 60 API
-requests per hour and IP address. To raise that, create a
-[fine-grained token](https://github.com/settings/personal-access-tokens) with
-access to public repositories only and set it as `GITHUB_TOKEN`. It is used for
-the GitHub API only, never for cloning public repositories.
+requests per hour and IP address. A token as `GITHUB_TOKEN` raises that. It is used
+for the GitHub API only, never for cloning public repositories.
+
+To open pull requests, the token must be allowed to write to the repository. Create
+a [fine-grained token](https://github.com/settings/personal-access-tokens) for only
+the repositories that DebugPilot may change, with the permissions **Contents: Read
+and write** and **Pull requests: Read and write**. Set it in `backend/.env` and
+restart the API. Pull requests are opened in the name of the token's owner.
 
 Private repositories are detected and refused. To support them later, implement
 `GitHubCredentials` (`src/github/github-credentials.ts`) with GitHub App
@@ -186,6 +190,7 @@ All paths start with `/api/v1`.
 | `POST /repositories`                       | Register a public GitHub repository              |
 | `GET /repositories`                        | List repositories                                |
 | `GET /repositories/:id`                    | Get one repository                               |
+| `GET /repositories/:id/latest-commit`      | Get the latest commit of the default branch      |
 | `DELETE /repositories/:id`                 | Delete a repository and its jobs                 |
 | `POST /debug/jobs`                         | Create and enqueue a job                         |
 | `GET /debug/jobs`                          | List jobs                                        |
@@ -203,6 +208,8 @@ All paths start with `/api/v1`.
 | `GET /debug/jobs/:id/test-run`             | Get the status and result of the tests           |
 | `GET /debug/jobs/:id/review`               | Get everything needed to decide about the fix    |
 | `POST /debug/jobs/:id/review`              | Approve or reject the fix                        |
+| `POST /debug/jobs/:id/pull-requests`       | Open a GitHub pull request with the approved fix |
+| `GET /debug/jobs/:id/pull-requests`        | List the pull requests of the job                |
 | `POST /ai/analyze`                         | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
@@ -494,6 +501,32 @@ An approval is for one `fixId` and one test verdict. If the fix is proposed agai
 with another change, or its tests end differently, the approval no longer counts.
 Approving changes no code. The `status` of the job has nothing to do with it:
 setting that to `APPROVED` approves nothing.
+
+### Pull request
+
+`POST /debug/jobs/:id/pull-requests` takes no body. It opens a pull request with the
+approved fix and responds `201`:
+
+```json
+{
+  "id": "01a2a888-b5c8-71ad-af2c-ef9ffe39644a",
+  "debugJobId": "01a2a888-b5c8-71ad-af2c-ef9ffe39644b",
+  "fixId": "9f2c...",
+  "number": 12,
+  "url": "https://github.com/owner/name/pull/12",
+  "branch": "debugpilot/fix-9f2c51d0a3be",
+  "createdAt": "2026-12-24T16:30:00.000Z"
+}
+```
+
+If the fix already has a pull request, that one is returned with `200`. Other
+responses: `409` if the fix is not approved, `422` if the token may not write to the
+repository or the commit is not on the default branch, and `503` without a token.
+
+The new branch starts at the commit that was tested and gets one commit with exactly
+the approved edits. No existing branch is changed, and nothing is merged. The
+description contains the root cause, the change and the test result. It leaves out
+the error message, because pull requests of public repositories are public.
 
 ### AI analysis
 

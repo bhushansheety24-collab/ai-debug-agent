@@ -9,6 +9,7 @@ import { DebugJobsModule } from './debug-jobs/debug-jobs.module.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { PullRequestsModule } from './pull-requests/pull-requests.module.js';
 import { RepositoriesModule } from './repositories/repositories.module.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { RepositoriesModule } from './repositories/repositories.module.js';
     FixApiModule,
     TestRunApiModule,
     ReviewsModule,
+    PullRequestsModule,
   ],
   controllers: [HealthController],
 })

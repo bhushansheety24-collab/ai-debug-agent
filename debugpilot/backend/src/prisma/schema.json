@@ -12,6 +12,10 @@
       "model": "FixReview",
       "namespace": "public"
     },
+    "pull_requests": {
+      "model": "PullRequest",
+      "namespace": "public"
+    },
     "repositories": {
       "model": "Repository",
       "namespace": "public"
@@ -419,6 +423,21 @@
               }
             },
             "relations": {
+              "pullRequests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "debugJobId"
+                  ]
+                },
+                "to": {
+                  "model": "PullRequest",
+                  "namespace": "public"
+                }
+              },
               "repository": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -650,6 +669,107 @@
               },
               "namespaceId": "public",
               "table": "fix_reviews"
+            }
+          },
+          "PullRequest": {
+            "fields": {
+              "branch": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "debugJobId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "fixId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "number": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "url": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "debugJob": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "debugJobId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "DebugJob",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "branch": {
+                  "column": "branch"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "debugJobId": {
+                  "column": "debugJobId"
+                },
+                "fixId": {
+                  "column": "fixId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "number": {
+                  "column": "number"
+                },
+                "url": {
+                  "column": "url"
+                }
+              },
+              "namespaceId": "public",
+              "table": "pull_requests"
             }
           },
           "Repository": {
@@ -1303,6 +1423,97 @@
               },
               "uniques": []
             },
+            "pull_requests": {
+              "columns": {
+                "branch": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "debugJobId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "fixId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "number": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "url": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "pull_requests_debugJobId_idx_9c9fb1f1"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "debugJobId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pull_requests"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "debug_jobs"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "debugJobId"
+                  ],
+                  "name": "pull_requests_debugJobId_idx_9c9fb1f1",
+                  "prefix": "pull_requests_debugJobId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "debugJobId",
+                    "fixId"
+                  ]
+                }
+              ]
+            },
             "repositories": {
               "checks": [
                 {
@@ -1527,10 +1738,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4fd942c4bd8383a7761bf97017695f12fed8a9cd528810e2d4f5472017b098f1"
+    "storageHash": "1b7b14d49cc16c02ce8b62ec5e4e7dceacfe3cd60a2bdff94d5140818438a12d"
   },
   "execution": {
-    "executionHash": "14ecf2a9953917b89e83207eebb2d013aca433412fae47ede2f342399e8dcd79",
+    "executionHash": "d6d75b3355bcc833fd05fab0a979550db7969a1ec02e9a11eddd4578b2c1d877",
     "mutations": {
       "defaults": [
         {
@@ -1572,6 +1783,17 @@
           },
           "ref": {
             "entry": "fix_reviews",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "pull_requests",
             "field": "id",
             "namespace": "public"
           }

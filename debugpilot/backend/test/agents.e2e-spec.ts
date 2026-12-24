@@ -452,5 +452,9 @@ describe('Agents (e2e)', () => {
     expect(changed.fixId).not.toBe(fixId);
     expect(changed.history).toHaveLength(2);
     await decide('REJECTED').expect(409);
+
+    const pullsUrl = `${JOBS_URL}/${id}/pull-requests`;
+    await http().post(pullsUrl).expect(409);
+    expect((await http().get(pullsUrl).expect(200)).body).toEqual([]);
   });
 });

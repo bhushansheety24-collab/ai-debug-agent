@@ -1,8 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  HttpException,
-  HttpStatus,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -10,11 +8,8 @@ import {
 import type { PaginationDto } from '../common/pagination.dto.js';
 import { FINISHED_STATUSES } from '../debug-jobs/debug-job-status.js';
 import { parseGitHubUrl } from '../github/github-url.js';
-import {
-  GitHubClient,
-  GitHubError,
-  type GitHubErrorReason,
-} from '../github/github.client.js';
+import { GitHubClient } from '../github/github.client.js';
+import { throwAsHttp } from '../github/github-http-error.js';
 import type { DatabaseClient } from '../prisma/db.js';
 import { isUniqueViolation } from '../prisma/is-unique-violation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,13 +18,6 @@ type RepositoryModel = DatabaseClient['orm']['public']['Repository'];
 export type Repository = NonNullable<
   Awaited<ReturnType<RepositoryModel['first']>>
 >;
-
-const HTTP_STATUS: Record<GitHubErrorReason, HttpStatus> = {
-  NOT_FOUND: HttpStatus.NOT_FOUND,
-  ACCESS_DENIED: HttpStatus.UNPROCESSABLE_ENTITY,
-  RATE_LIMITED: HttpStatus.SERVICE_UNAVAILABLE,
-  UNAVAILABLE: HttpStatus.BAD_GATEWAY,
-};
 
 @Injectable()
 export class RepositoriesService {
@@ -52,12 +40,7 @@ export class RepositoriesService {
       );
     }
 
-    const metadata = await this.github
-      .getRepository(ref)
-      .catch((error: unknown) => {
-        if (!(error instanceof GitHubError)) throw error;
-        throw new HttpException(error.message, HTTP_STATUS[error.reason]);
-      });
+    const metadata = await this.github.getRepository(ref).catch(throwAsHttp);
     if (metadata.visibility !== 'PUBLIC') {
       throw new UnprocessableEntityException(
         'Only public repositories are supported',
@@ -96,6 +79,19 @@ export class RepositoriesService {
     }).first();
     if (!repository) throw new NotFoundException(`Repository ${id} not found`);
     return repository;
+  }
+
+  /** Returns the latest commit of the repository's default branch. */
+  async latestCommit(id: string): Promise<{ branch: string; sha: string }> {
+    const { repositoryUrl, defaultBranch } = await this.findOne(id);
+    const ref = parseGitHubUrl(repositoryUrl);
+    if (!ref || !defaultBranch) {
+      throw new ConflictException('Register the repository again');
+    }
+    const sha = await this.github
+      .latestCommit(ref, defaultBranch)
+      .catch(throwAsHttp);
+    return { branch: defaultBranch, sha };
   }
 
   /** Also deletes the repository's jobs. The worker removes their workspaces. */

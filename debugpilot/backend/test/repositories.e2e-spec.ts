@@ -17,7 +17,7 @@ const URL = '/api/v1/repositories';
 // Requires a migrated PostgreSQL. GitHub and the job queue are mocked.
 describe('Repositories (e2e)', () => {
   let app: INestApplication<App>;
-  const github = { getRepository: vi.fn() };
+  const github = { getRepository: vi.fn(), latestCommit: vi.fn() };
   const name = `demo-${randomUUID()}`;
   const metadata: GitHubRepository = {
     // Outside the range GitHub uses today, so it cannot match a real row.
@@ -63,6 +63,10 @@ describe('Repositories (e2e)', () => {
 
     const one = `${URL}/${created.id}`;
     expect((await http().get(one).expect(200)).body).toEqual(again);
+    github.latestCommit.mockResolvedValue('a'.repeat(40));
+    expect((await http().get(`${one}/latest-commit`).expect(200)).body).toEqual(
+      { branch: 'develop', sha: 'a'.repeat(40) },
+    );
     const { body: list } = await http().get(`${URL}?limit=100`).expect(200);
     expect(list).toContainEqual(again);
 

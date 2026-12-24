@@ -97,6 +97,50 @@ export class GitHubClient {
     };
   }
 
+  /** Returns the SHA of the latest commit of a branch. */
+  async latestCommit(
+    ref: GitHubRepositoryRef,
+    branch: string,
+  ): Promise<string> {
+    const body = await this.api(
+      ref,
+      'GET',
+      `/git/ref/heads/${encodePath(branch)}`,
+    );
+    const sha = (body as { object?: { sha?: unknown } } | null)?.object?.sha;
+    if (typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha)) return sha;
+    throw new GitHubError(
+      'NOT_FOUND',
+      `Branch ${branch} was not found in ${ref.owner}/${ref.name}`,
+    );
+  }
+
+  /**
+   * Calls the JSON API of a repository. Returns null for the statuses in
+   * `expected`, and throws a GitHubError for all others that are not a success.
+   */
+  async api(
+    ref: GitHubRepositoryRef,
+    method: 'GET' | 'POST',
+    path: string,
+    body?: object,
+    expected: number[] = [404],
+  ): Promise<unknown> {
+    const response = await this.request(ref, path, {
+      accept: 'application/vnd.github+json',
+      method,
+      body,
+    });
+    if (expected.includes(response.status)) return null;
+    this.assertOk(response, `${ref.owner}/${ref.name}`);
+    return response.json().catch(() => {
+      throw new GitHubError(
+        'UNAVAILABLE',
+        'GitHub returned an unexpected response',
+      );
+    });
+  }
+
   /** Expands an abbreviated commit SHA. */
   async resolveCommitSha(
     ref: GitHubRepositoryRef,
@@ -124,14 +168,28 @@ export class GitHubClient {
     );
   }
 
-  private async get(
+  private get(
     ref: GitHubRepositoryRef,
     path: string,
     accept: string,
   ): Promise<Response> {
+    return this.request(ref, path, { accept, method: 'GET' });
+  }
+
+  private async request(
+    ref: GitHubRepositoryRef,
+    path: string,
+    {
+      accept,
+      method,
+      body,
+    }: { accept: string; method: 'GET' | 'POST'; body?: object },
+  ): Promise<Response> {
     const token = await this.credentials.getToken(ref);
     try {
       return await fetch(`${API_URL}/repos/${ref.owner}/${ref.name}${path}`, {
+        method,
+        body: body && JSON.stringify(body),
         headers: {
           Accept: accept,
           'User-Agent': 'debugpilot',
@@ -174,7 +232,18 @@ export class GitHubClient {
         `GitHub denies access to repository ${label}`,
       );
     }
+    if (status === 404) {
+      throw new GitHubError(
+        'NOT_FOUND',
+        `GitHub did not find that in ${label}, or the token may not access it`,
+      );
+    }
     this.logger.warn(`GitHub responded with status ${status}`);
     throw new GitHubError('UNAVAILABLE', 'GitHub could not be reached');
   }
+}
+
+/** Encodes a path of a file or a branch, keeping its slashes. */
+export function encodePath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
 }

@@ -118,6 +118,7 @@ model DebugJob {
   testRunStatus       AnalysisStatus    @default(NotStarted)
   testRunError        String?
   reviews            FixReview[]
+  pullRequests       PullRequest[]
   status             DebugJobStatus        @default(Pending)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @default(now()) @onCreate(now()) @onUpdate(now())
@@ -145,4 +146,20 @@ model FixReview {
 
   @@index([debugJobId])
   @@map("fix_reviews")
+}
+
+// A pull request on GitHub with one exact, approved fix.
+model PullRequest {
+  id         Uuid     @id @onCreate(uuid(7))
+  debugJobId Uuid
+  debugJob   DebugJob @relation(fields: [debugJobId], references: [id], onDelete: Cascade)
+  // Hash of the commit and edits; see fix-id.ts.
+  fixId      String
+  number     Int
+  url        String
+  branch     String
+  createdAt  DateTime @default(now())
+
+  @@unique([debugJobId, fixId])
+  @@map("pull_requests")
 }

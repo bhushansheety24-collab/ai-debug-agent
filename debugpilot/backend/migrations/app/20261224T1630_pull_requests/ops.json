@@ -1,0 +1,200 @@
+[
+  {
+    "id": "table.pull_requests",
+    "label": "Create table \"pull_requests\"",
+    "summary": "Creates table \"pull_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "pull_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pull_requests\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pull_requests\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pull_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pull_requests\"",
+        "sql": "CREATE TABLE \"public\".\"pull_requests\" (\n  \"branch\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"debugJobId\" uuid NOT NULL,\n  \"fixId\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"number\" int4 NOT NULL,\n  \"url\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pull_requests\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"pull_requests\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pull_requests\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.pull_requests.pull_requests_debugJobId_fixId_key",
+    "label": "Add unique constraint on \"pull_requests\" (debugJobId, fixId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "pull_requests_debugJobId_fixId_key",
+        "table": "pull_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"pull_requests_debugJobId_fixId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pull_requests_debugJobId_fixId_key",
+          "public",
+          "\"public\".\"pull_requests\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"pull_requests_debugJobId_fixId_key\" on \"pull_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"pull_requests_debugJobId_fixId_key\"",
+        "sql": "ALTER TABLE \"public\".\"pull_requests\" ADD CONSTRAINT \"pull_requests_debugJobId_fixId_key\" UNIQUE (\"debugJobId\", \"fixId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"pull_requests_debugJobId_fixId_key\" exists on (debugJobId, fixId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "pull_requests_debugJobId_fixId_key",
+          "public",
+          "\"public\".\"pull_requests\"",
+          "u",
+          "[\"debugJobId\",\"fixId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pull_requests.pull_requests_debugJobId_idx_9c9fb1f1",
+    "label": "Create index \"pull_requests_debugJobId_idx_9c9fb1f1\" on \"pull_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pull_requests_debugJobId_idx_9c9fb1f1",
+        "table": "pull_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pull_requests_debugJobId_idx_9c9fb1f1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pull_requests_debugJobId_idx_9c9fb1f1\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pull_requests_debugJobId_idx_9c9fb1f1\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pull_requests_debugJobId_idx_9c9fb1f1\"",
+        "sql": "CREATE INDEX \"pull_requests_debugJobId_idx_9c9fb1f1\" ON \"public\".\"pull_requests\" (\"debugJobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pull_requests_debugJobId_idx_9c9fb1f1\" exists on \"pull_requests\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pull_requests_debugJobId_idx_9c9fb1f1\"",
+          "i",
+          "I",
+          "\"public\".\"pull_requests\"",
+          "btree",
+          "[\"debugJobId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pull_requests.pull_requests_debugJobId_fkey",
+    "label": "Add foreign key \"pull_requests_debugJobId_fkey\" on \"pull_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "pull_requests_debugJobId_fkey",
+        "table": "pull_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pull_requests_debugJobId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pull_requests_debugJobId_fkey",
+          "public",
+          "\"public\".\"pull_requests\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pull_requests_debugJobId_fkey\" on \"pull_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pull_requests_debugJobId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"pull_requests\"\nADD CONSTRAINT \"pull_requests_debugJobId_fkey\"\nFOREIGN KEY (\"debugJobId\")\nREFERENCES \"public\".\"debug_jobs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pull_requests_debugJobId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pull_requests_debugJobId_fkey",
+          "public",
+          "\"public\".\"pull_requests\"",
+          "f",
+          "[\"debugJobId\"]",
+          "\"public\".\"debug_jobs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4fd942c4bd8383a7761bf97017695f12fed8a9cd528810e2d4f5472017b098f1'>;
+  StorageHashBase<'1b7b14d49cc16c02ce8b62ec5e4e7dceacfe3cd60a2bdff94d5140818438a12d'>;
 export type ExecutionHash =
-  ExecutionHashBase<'14ecf2a9953917b89e83207eebb2d013aca433412fae47ede2f342399e8dcd79'>;
+  ExecutionHashBase<'d6d75b3355bcc833fd05fab0a979550db7969a1ec02e9a11eddd4578b2c1d877'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -502,9 +502,10 @@ export namespace Models {
     workspaceFileCount: FieldOutputTypes['public']['DebugJob']['workspaceFileCount'];
     workspacePath: FieldOutputTypes['public']['DebugJob']['workspacePath'];
     workspaceSizeBytes: FieldOutputTypes['public']['DebugJob']['workspaceSizeBytes'];
+    pullRequests: public_PullRequest[];
     repository: public_Repository;
     reviews: public_FixReview[];
-    readonly [RelationKeys]?: 'repository' | 'reviews';
+    readonly [RelationKeys]?: 'pullRequests' | 'repository' | 'reviews';
   };
   export type public_FixReview = {
     comment: FieldOutputTypes['public']['FixReview']['comment'];
@@ -514,6 +515,17 @@ export namespace Models {
     fixId: FieldOutputTypes['public']['FixReview']['fixId'];
     id: FieldOutputTypes['public']['FixReview']['id'];
     testVerdict: FieldOutputTypes['public']['FixReview']['testVerdict'];
+    debugJob: public_DebugJob;
+    readonly [RelationKeys]?: 'debugJob';
+  };
+  export type public_PullRequest = {
+    branch: FieldOutputTypes['public']['PullRequest']['branch'];
+    createdAt: FieldOutputTypes['public']['PullRequest']['createdAt'];
+    debugJobId: FieldOutputTypes['public']['PullRequest']['debugJobId'];
+    fixId: FieldOutputTypes['public']['PullRequest']['fixId'];
+    id: FieldOutputTypes['public']['PullRequest']['id'];
+    number: FieldOutputTypes['public']['PullRequest']['number'];
+    url: FieldOutputTypes['public']['PullRequest']['url'];
     debugJob: public_DebugJob;
     readonly [RelationKeys]?: 'debugJob';
   };
@@ -546,6 +558,7 @@ export declare const models: {
   public: {
     DebugJob: Models.public_DebugJob;
     FixReview: Models.public_FixReview;
+    PullRequest: Models.public_PullRequest;
     Repository: Models.public_Repository;
     User: Models.public_User;
   };
@@ -888,6 +901,78 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly pull_requests: {
+              columns: {
+                readonly branch: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly debugJobId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly fixId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly number: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly url: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['debugJobId', 'fixId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'pull_requests_debugJobId_idx_9c9fb1f1';
+                  readonly prefix: 'pull_requests_debugJobId_idx';
+                  readonly columns: readonly ['debugJobId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pull_requests';
+                    readonly columns: readonly ['debugJobId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'debug_jobs';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly repositories: {
               columns: {
                 readonly createdAt: {
@@ -1071,6 +1156,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'FixReview';
     };
+    readonly pull_requests: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PullRequest';
+    };
     readonly repositories: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Repository';
@@ -1209,6 +1298,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly pullRequests: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PullRequest';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['debugJobId'];
+                };
+              };
               readonly repository: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1329,6 +1429,69 @@ type ContractBase = Omit<
                 readonly fixId: { readonly column: 'fixId' };
                 readonly id: { readonly column: 'id' };
                 readonly testVerdict: { readonly column: 'testVerdict' };
+              };
+            };
+          };
+          readonly PullRequest: {
+            readonly fields: {
+              readonly branch: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly debugJobId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly fixId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly number: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly url: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly debugJob: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DebugJob';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['debugJobId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'pull_requests';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly branch: { readonly column: 'branch' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly debugJobId: { readonly column: 'debugJobId' };
+                readonly fixId: { readonly column: 'fixId' };
+                readonly id: { readonly column: 'id' };
+                readonly number: { readonly column: 'number' };
+                readonly url: { readonly column: 'url' };
               };
             };
           };
@@ -1623,6 +1786,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'fix_reviews';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'pull_requests';
             readonly field: 'id';
             readonly namespace: 'public';
           };

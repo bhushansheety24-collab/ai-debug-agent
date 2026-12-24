@@ -13,7 +13,7 @@ export class CreateDebugJobDto {
   })
   errorMessage: string;
 
-  @Matches(/^[0-9a-f]{4,64}$/i, {
+  @Matches(/^[0-9a-f]{4,40}$/i, {
     message: 'commitSha must be a full or abbreviated Git commit SHA',
   })
   commitSha: string;

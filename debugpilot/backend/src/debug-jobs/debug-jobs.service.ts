@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
+import { isUniqueViolation } from '../prisma/is-unique-violation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   FINISHED_STATUSES,
@@ -13,11 +14,7 @@ import {
 } from './debug-job-status.js';
 import { DebugJobsQueue } from './debug-jobs.queue.js';
 import type { CreateDebugJobDto } from './dto/create-debug-job.dto.js';
-import type { ListDebugJobsDto } from './dto/list-debug-jobs.dto.js';
-
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { sqlState?: string } | null)?.sqlState === '23505';
-}
+import type { PaginationDto } from '../common/pagination.dto.js';
 
 @Injectable()
 export class DebugJobsService implements OnModuleInit {
@@ -77,7 +74,7 @@ export class DebugJobsService implements OnModuleInit {
     return { job, created };
   }
 
-  async findAll({ limit, offset }: ListDebugJobsDto): Promise<DebugJob[]> {
+  async findAll({ limit, offset }: PaginationDto): Promise<DebugJob[]> {
     // IDs are UUIDv7, so ordering by ID is ordering by creation time.
     return this.prisma.db.orm.public.DebugJob.orderBy((j) => j.id.desc())
       .offset(offset)

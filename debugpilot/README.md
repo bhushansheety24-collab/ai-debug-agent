@@ -1,9 +1,9 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 2, backend job management.**
-Jobs are stored, queued and picked up by a background worker, but the worker
-only simulates processing. There is no authentication, AI or GitHub integration
-yet, so do not expose the API publicly.
+Autonomous AI debugging agent. **Current status: Phase 3, GitHub repository integration.**
+A background worker checks out the exact commit of each job and describes the
+repository. It does not debug anything yet. There is no authentication, so do
+not expose the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -18,6 +18,7 @@ yet, so do not expose the API publicly.
 - Node.js 22.18+ (22.x), 24.11+ (24.x) or 26+
 - PostgreSQL 15+
 - Redis 6.2+
+- Git 2.36+ on the machine that runs the worker
 
 ## Setup
 
@@ -95,24 +96,69 @@ npm run dev             # http://localhost:5173
 
 Set in `backend/.env`, which is git-ignored. The frontend needs none.
 
-| Variable         | Required | Description                                                                                                 |
-| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`   | Yes      | PostgreSQL connection string                                                                                |
-| `REDIS_URL`      | No       | Redis connection string, `redis://localhost:6379` by default                                                |
-| `PORT`           | No       | API port, `3000` by default                                                                                 |
-| `TEST_REDIS_URL` | No       | Redis for `test:e2e`, `redis://localhost:6379/15` by default. Its `debug-jobs` queue is erased by the tests |
+| Variable               | Default                     | Description                                                         |
+| ---------------------- | --------------------------- | ------------------------------------------------------------------- |
+| `DATABASE_URL`         | Required                    | PostgreSQL connection string                                        |
+| `REDIS_URL`            | `redis://localhost:6379`    | Redis connection string                                             |
+| `PORT`                 | `3000`                      | API port                                                            |
+| `GITHUB_TOKEN`         | None                        | Raises GitHub's API limit, see below                                |
+| `WORKSPACE_ROOT`       | `~/.debugpilot/workspaces`  | Where the worker checks out repositories                            |
+| `WORKSPACE_TTL_HOURS`  | `24`                        | How long to keep a finished job's workspace                         |
+| `GIT_TIMEOUT_SECONDS`  | `120`                       | Limit for each Git command, including the download                  |
+| `MAX_REPOSITORY_MB`    | `500`                       | Limit for the download, and for the files of the commit             |
+| `MAX_REPOSITORY_FILES` | `50000`                     | Limit for the number of files                                       |
+| `MAX_SCAN_FILE_KB`     | `1024`                      | Larger files are not read by the scanner                            |
+| `TEST_REDIS_URL`       | `redis://localhost:6379/15` | Redis for `test:e2e`. Its `debug-jobs` queue is erased by the tests |
+
+Behind an HTTP proxy, set `HTTPS_PROXY` and also `NODE_USE_ENV_PROXY=1`, which
+Node.js needs in order to use it.
+
+## GitHub integration
+
+Public repositories need no setup. Without a token, GitHub allows 60 API
+requests per hour and IP address. To raise that, create a
+[fine-grained token](https://github.com/settings/personal-access-tokens) with
+access to public repositories only and set it as `GITHUB_TOKEN`. It is used for
+the GitHub API only, never for cloning public repositories.
+
+Private repositories are detected and refused. To support them later, implement
+`GitHubCredentials` (`src/github/github-credentials.ts`) with GitHub App
+installation tokens; API calls and Git already take their token from there.
 
 ## API
 
 All paths start with `/api/v1`.
 
-| Method and path                | Purpose                                                               |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `GET /health`                  | Service status                                                        |
-| `POST /debug/jobs`             | Create and enqueue a job                                              |
-| `GET /debug/jobs`              | List jobs, newest first; `?limit=` (1-100, default 50) and `?offset=` |
-| `GET /debug/jobs/:id`          | Get one job                                                           |
-| `PATCH /debug/jobs/:id/status` | Set the status, e.g. `{ "status": "CANCELLED" }`                      |
+| Method and path                | Purpose                                          |
+| ------------------------------ | ------------------------------------------------ |
+| `GET /health`                  | Service status                                   |
+| `POST /repositories`           | Register a public GitHub repository              |
+| `GET /repositories`            | List repositories                                |
+| `GET /repositories/:id`        | Get one repository                               |
+| `DELETE /repositories/:id`     | Delete a repository and its jobs                 |
+| `POST /debug/jobs`             | Create and enqueue a job                         |
+| `GET /debug/jobs`              | List jobs                                        |
+| `GET /debug/jobs/:id`          | Get one job                                      |
+| `PATCH /debug/jobs/:id/status` | Set the status, e.g. `{ "status": "CANCELLED" }` |
+
+Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
+Invalid input gives `400` and an unknown ID `404`.
+
+### Repositories
+
+`POST /repositories` takes `{ "repositoryUrl": "https://github.com/owner/name" }`.
+Only that form is accepted, optionally ending in `.git` or `/`. It responds:
+
+- `201` with the stored repository: ID, owner, name, canonical URL, default
+  branch and visibility
+- `200` if it was already registered, after refreshing its details
+- `404` if it does not exist, or is private and not visible to DebugPilot
+- `422` if it is private or GitHub blocks access to it
+- `502` or `503` if GitHub is unreachable or its rate limit is reached
+
+`DELETE` responds `204`, or `409` while the repository has unfinished jobs.
+
+### Debugging jobs
 
 `POST /debug/jobs` takes the UUID of an existing repository, the error message
 (up to 20,000 characters) and a full or abbreviated commit SHA:
@@ -127,7 +173,18 @@ All paths start with `/api/v1`.
 
 It responds `201` with `{ "id": "...", "status": "QUEUED" }`. If an identical
 job is still unfinished, it responds `200` with that job instead of creating
-another. Invalid input gives `400` and an unknown repository or job `404`.
+another.
+
+A job also reports its checkout:
+
+| Field                                      | Meaning                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `commitSha`                                | The SHA as requested                                                                                            |
+| `checkedOutSha`                            | The full SHA verified in the workspace                                                                          |
+| `checkoutStatus`                           | `NOT_STARTED`, `IN_PROGRESS`, `CHECKED_OUT` or `FAILED`                                                         |
+| `checkoutError`                            | Why the checkout failed                                                                                         |
+| `workspaceFileCount`, `workspaceSizeBytes` | Size of the workspace                                                                                           |
+| `repositoryScan`                           | Languages, frameworks, package managers, configuration files, source and test directories, dependency manifests |
 
 Statuses: `PENDING`, `QUEUED`, `ANALYZING`, `FIXING`, `TESTING`, `VERIFYING`,
 `AWAITING_APPROVAL`, `APPROVED`, `REJECTED`, `APPLYING`, `PR_CREATED`, `FAILED`,
@@ -141,39 +198,68 @@ finished job, post it again.
 
 1. The API stores the job as `PENDING`, adds its ID to the `debug-jobs` queue
    and marks it `QUEUED`.
-2. A worker marks it `ANALYZING`, simulates two seconds of work, then marks it
-   `COMPLETED`.
-3. If processing fails, the job returns to `QUEUED` and is tried again after 1
-   and 2 seconds. After three failed attempts it is `FAILED`.
+2. A worker marks it `ANALYZING`, checks out the commit and scans the files.
+3. It marks the job `COMPLETED`. Later phases will continue from here instead.
+
+Temporary problems, such as a network error or timeout, return the job to
+`QUEUED`; it is tried again after 1 and 2 seconds and is `FAILED` after three
+attempts. Problems that retrying cannot fix, such as a missing commit or a
+repository that is too large, make it `FAILED` at once.
 
 If Redis is unavailable, the API keeps running and accepts jobs as `PENDING`.
 They are enqueued automatically when Redis reconnects or the API restarts. If a
 worker crashes, another one resumes its job, usually within a minute.
 
-## Try it
+## How repository checkout works
 
-There is no endpoint for repositories yet, so add one with
-`psql "<your DATABASE_URL>"`:
+Checkout runs only in the worker, never in an HTTP request.
 
-```sql
-WITH u AS (
-  INSERT INTO users (id, name, email, password)
-  VALUES (gen_random_uuid(), 'Demo', 'demo@example.com', 'not-a-real-hash')
-  RETURNING id
-)
-INSERT INTO repositories (id, "userId", "repositoryUrl", name)
-SELECT gen_random_uuid(), id, 'https://example.com/demo.git', 'demo' FROM u
-RETURNING id;
+1. An abbreviated SHA is expanded through the GitHub API. The result must start
+   with what was requested, so a branch with a SHA-like name cannot take its
+   place.
+2. An empty directory named after the job is created below `WORKSPACE_ROOT`.
+3. Only that commit is downloaded, without history, submodules or Git LFS files.
+4. The size and number of its files are checked before any is written.
+5. The commit is checked out and `HEAD` is compared with the requested SHA. A
+   mismatch or missing commit fails the job; no other commit is ever used.
+6. The files are scanned.
+
+Repositories are treated as untrusted. Git runs without a shell, hooks, filters,
+user configuration or access to DebugPilot's secrets, and only over HTTPS.
+Symlinks are written as plain text files. Nothing from a repository is executed.
+The scanner opens only dependency manifests; files that may hold secrets, such as
+`.env` or private keys, are counted but neither opened nor listed. They do exist
+in the workspace, so later phases must use `isSensitiveFile`
+(`src/checkout/scan-rules.ts`) before reading files.
+
+### Workspaces
+
+A failed checkout is removed at once. Workspaces of finished jobs are removed
+after `WORKSPACE_TTL_HOURS`, and those of deleted jobs at the next cleanup, which
+runs when a worker starts and then hourly. Unfinished jobs keep theirs.
+
+Do not point installations with different databases at the same `WORKSPACE_ROOT`:
+each would remove the other's workspaces. Keep it outside this project, so that
+its tools do not pick up the checked-out files.
+
+## Submit a debugging job
+
+With the API and worker running, register a repository:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/repositories \
+  -H 'Content-Type: application/json' \
+  -d '{"repositoryUrl":"https://github.com/<owner>/<name>"}'
 ```
 
-With the API and worker running, use the returned ID:
+Then use the returned `id` and any commit SHA of that repository:
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/debug/jobs \
   -H 'Content-Type: application/json' \
-  -d '{"repositoryId":"<repository id>","errorMessage":"TypeError: x is undefined","commitSha":"abc123"}'
+  -d '{"repositoryId":"<repository id>","errorMessage":"TypeError: x is undefined","commitSha":"<commit sha>"}'
 
-curl http://localhost:3000/api/v1/debug/jobs/<job id>   # COMPLETED after about 2 seconds
+curl http://localhost:3000/api/v1/debug/jobs/<job id>   # COMPLETED, with the scan
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start
@@ -186,5 +272,5 @@ Redis again.
 | `npm run typecheck` | Yes     | Yes      |                                     |
 | `npm run lint`      | Yes     | Yes      |                                     |
 | `npm run build`     | Yes     | Yes      |                                     |
-| `npm test`          | Yes     | No       | Unit tests, no services needed      |
+| `npm test`          | Yes     | No       | Unit tests; need Git, no services   |
 | `npm run test:e2e`  | Yes     | No       | Needs Redis and a migrated database |

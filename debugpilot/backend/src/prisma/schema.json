@@ -21,6 +21,27 @@
     "namespaces": {
       "public": {
         "enum": {
+          "CheckoutStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "NotStarted",
+                "value": "NOT_STARTED"
+              },
+              {
+                "name": "InProgress",
+                "value": "IN_PROGRESS"
+              },
+              {
+                "name": "CheckedOut",
+                "value": "CHECKED_OUT"
+              },
+              {
+                "name": "Failed",
+                "value": "FAILED"
+              }
+            ]
+          },
           "DebugJobStatus": {
             "codecId": "pg/text@1",
             "members": [
@@ -81,11 +102,55 @@
                 "value": "COMPLETED"
               }
             ]
+          },
+          "RepositoryVisibility": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "Public",
+                "value": "PUBLIC"
+              },
+              {
+                "name": "Private",
+                "value": "PRIVATE"
+              },
+              {
+                "name": "Internal",
+                "value": "INTERNAL"
+              }
+            ]
           }
         },
         "models": {
           "DebugJob": {
             "fields": {
+              "checkedOutSha": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "checkoutError": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "checkoutStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "CheckoutStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "commitSha": {
                 "nullable": true,
                 "type": {
@@ -124,6 +189,13 @@
                   "kind": "scalar"
                 }
               },
+              "repositoryScan": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -145,6 +217,27 @@
                   "typeParams": {
                     "precision": 3
                   }
+                }
+              },
+              "workspaceFileCount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "workspacePath": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "workspaceSizeBytes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int8number@1",
+                  "kind": "scalar"
                 }
               }
             },
@@ -168,6 +261,15 @@
             },
             "storage": {
               "fields": {
+                "checkedOutSha": {
+                  "column": "checkedOutSha"
+                },
+                "checkoutError": {
+                  "column": "checkoutError"
+                },
+                "checkoutStatus": {
+                  "column": "checkoutStatus"
+                },
                 "commitSha": {
                   "column": "commitSha"
                 },
@@ -183,11 +285,23 @@
                 "repositoryId": {
                   "column": "repositoryId"
                 },
+                "repositoryScan": {
+                  "column": "repositoryScan"
+                },
                 "status": {
                   "column": "status"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "workspaceFileCount": {
+                  "column": "workspaceFileCount"
+                },
+                "workspacePath": {
+                  "column": "workspacePath"
+                },
+                "workspaceSizeBytes": {
+                  "column": "workspaceSizeBytes"
                 }
               },
               "namespaceId": "public",
@@ -206,6 +320,20 @@
                   }
                 }
               },
+              "defaultBranch": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "githubId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int8number@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -220,6 +348,13 @@
                   "kind": "scalar"
                 }
               },
+              "owner": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "repositoryUrl": {
                 "nullable": false,
                 "type": {
@@ -228,10 +363,23 @@
                 }
               },
               "userId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
+                }
+              },
+              "visibility": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "RepositoryVisibility",
+                  "namespaceId": "public",
+                  "plane": "domain"
                 }
               }
             },
@@ -253,7 +401,7 @@
               },
               "user": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "userId"
@@ -273,17 +421,29 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "defaultBranch": {
+                  "column": "defaultBranch"
+                },
+                "githubId": {
+                  "column": "githubId"
+                },
                 "id": {
                   "column": "id"
                 },
                 "name": {
                   "column": "name"
                 },
+                "owner": {
+                  "column": "owner"
+                },
                 "repositoryUrl": {
                   "column": "repositoryUrl"
                 },
                 "userId": {
                   "column": "userId"
+                },
+                "visibility": {
+                  "column": "visibility"
                 }
               },
               "namespaceId": "public",
@@ -382,12 +542,42 @@
             "debug_jobs": {
               "checks": [
                 {
+                  "expression": "\"checkoutStatus\" IN ('NOT_STARTED', 'IN_PROGRESS', 'CHECKED_OUT', 'FAILED')",
+                  "name": "debug_jobs_checkoutStatus_check_a9377d89",
+                  "prefix": "debug_jobs_checkoutStatus_check"
+                },
+                {
                   "expression": "\"status\" IN ('PENDING', 'QUEUED', 'ANALYZING', 'FIXING', 'TESTING', 'VERIFYING', 'AWAITING_APPROVAL', 'APPROVED', 'REJECTED', 'APPLYING', 'PR_CREATED', 'FAILED', 'CANCELLED', 'COMPLETED')",
                   "name": "debug_jobs_status_check_e662dfe9",
                   "prefix": "debug_jobs_status_check"
                 }
               ],
               "columns": {
+                "checkedOutSha": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "checkoutError": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "checkoutStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "NOT_STARTED"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CheckoutStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
                 "commitSha": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -420,6 +610,11 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "repositoryScan": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "status": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -446,6 +641,21 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "workspaceFileCount": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "workspacePath": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "workspaceSizeBytes": {
+                  "codecId": "pg/int8number@1",
+                  "dataType": "pg/int8",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -503,6 +713,13 @@
               "uniques": []
             },
             "repositories": {
+              "checks": [
+                {
+                  "expression": "\"visibility\" IN ('PUBLIC', 'PRIVATE', 'INTERNAL')",
+                  "name": "repositories_visibility_check_3f183dd8",
+                  "prefix": "repositories_visibility_check"
+                }
+              ],
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -516,6 +733,16 @@
                     "precision": 3
                   }
                 },
+                "defaultBranch": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "githubId": {
+                  "codecId": "pg/int8number@1",
+                  "dataType": "pg/int8",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -526,6 +753,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "owner": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "repositoryUrl": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -534,7 +766,18 @@
                 "userId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
-                  "nullable": false
+                  "nullable": true
+                },
+                "visibility": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "RepositoryVisibility",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 }
               },
               "foreignKeys": [
@@ -574,7 +817,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "githubId"
+                  ]
+                }
+              ]
             },
             "users": {
               "columns": {
@@ -628,6 +877,15 @@
             }
           },
           "valueSet": {
+            "CheckoutStatus": {
+              "kind": "valueSet",
+              "values": [
+                "NOT_STARTED",
+                "IN_PROGRESS",
+                "CHECKED_OUT",
+                "FAILED"
+              ]
+            },
             "DebugJobStatus": {
               "kind": "valueSet",
               "values": [
@@ -646,6 +904,14 @@
                 "CANCELLED",
                 "COMPLETED"
               ]
+            },
+            "RepositoryVisibility": {
+              "kind": "valueSet",
+              "values": [
+                "PUBLIC",
+                "PRIVATE",
+                "INTERNAL"
+              ]
             }
           }
         },
@@ -653,7 +919,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "49a2f00321cf28e92d466ce24c99fd43cccc93169e81dad282ddde8a12606d09"
+    "storageHash": "7b97187706163fd2ae1e5f057c0b49fe5114e0c5606554ff41c1e3cf9fba3c29"
   },
   "execution": {
     "executionHash": "333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac",

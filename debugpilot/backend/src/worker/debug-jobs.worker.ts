@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import {
   BeforeApplicationShutdown,
   Injectable,
@@ -7,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { isNotConnectionError, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { RepositoryCheckoutService } from '../checkout/repository-checkout.service.js';
 import type {
   DebugJob,
   DebugJobStatus,
@@ -18,8 +18,6 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { createRedisConnection } from '../redis/redis.connection.js';
 
-const SIMULATED_WORK_MS = 2_000;
-
 @Injectable()
 export class DebugJobsWorker
   implements OnApplicationBootstrap, BeforeApplicationShutdown
@@ -28,7 +26,10 @@ export class DebugJobsWorker
   private connection?: Redis;
   private worker?: Worker<DebugJobPayload>;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly checkout: RepositoryCheckoutService,
+  ) {}
 
   onApplicationBootstrap(): void {
     // BullMQ requires `maxRetriesPerRequest: null` for its blocking reads.
@@ -72,7 +73,7 @@ export class DebugJobsWorker
     }
     this.logger.log(`Job ${debugJobId} started (${attempt})`);
 
-    await this.simulateProcessing(debugJob);
+    await this.checkout.prepare(debugJob);
 
     const completed = await this.moveStatus(
       debugJobId,
@@ -113,12 +114,6 @@ export class DebugJobsWorker
         updateError,
       );
     }
-  }
-
-  /** Temporary stand-in for the real debugging work of later phases. */
-  async simulateProcessing(debugJob: DebugJob): Promise<void> {
-    this.logger.log(`Job ${debugJob.id} simulating analysis`);
-    await sleep(SIMULATED_WORK_MS);
   }
 
   /** Returns null, changing nothing, unless the job is in a `from` status. */

@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Queue } from 'bullmq';
@@ -7,11 +10,13 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { GitService } from '../src/checkout/git.service.js';
 import { DEBUG_JOBS_QUEUE } from '../src/debug-jobs/debug-jobs.queue.js';
 import { DebugJobsService } from '../src/debug-jobs/debug-jobs.service.js';
+import { GitHubClient, GitHubError } from '../src/github/github.client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { DebugJobsWorker } from '../src/worker/debug-jobs.worker.js';
 import { WorkerModule } from '../src/worker/worker.module.js';
+import { createGitRepository, LocalGitService } from './git-fixture.js';
 
 // Requires a migrated PostgreSQL (DATABASE_URL) and a running Redis. Uses its
 // own Redis database so that a development worker never sees these jobs.
@@ -68,7 +73,7 @@ describe('Debug jobs (e2e)', () => {
     const repository = await Repository.create({
       userId,
       name: 'example',
-      repositoryUrl: 'https://example.com/example.git',
+      repositoryUrl: 'https://github.com/octo/example',
     });
     repositoryId = repository.id;
   });
@@ -152,41 +157,114 @@ describe('Debug jobs (e2e)', () => {
 
   describe('worker', () => {
     let workerApp: INestApplicationContext;
-    const simulate = vi.spyOn(DebugJobsWorker.prototype, 'simulateProcessing');
+    let temp: string;
+    let oldSha: string;
+    let newSha: string;
+    const github = { resolveCommitSha: vi.fn() };
+    const jobRow = (id: string) =>
+      app.get(PrismaService).db.orm.public.DebugJob.where({ id }).first();
+    const submit = async (commitSha: string): Promise<string> =>
+      (await post({ ...newJob(), commitSha }).expect(201)).body.id;
+    const waitForStatus = (id: string, status: string) =>
+      vi.waitFor(async () => expect(await statusOf(id)).toBe(status), {
+        timeout: 10_000,
+        interval: 50,
+      });
 
     beforeAll(async () => {
       await queue.obliterate({ force: true });
+      temp = mkdtempSync(join(tmpdir(), 'debugpilot-e2e-'));
+      LocalGitService.source = join(temp, 'source');
+      const source = createGitRepository(LocalGitService.source);
+      oldSha = source.commit({
+        'package.json': '{"dependencies":{"express":"^5"}}',
+        'src/index.js': 'throw new Error("old")',
+        '.env': 'SECRET=hunter2',
+      });
+      newSha = source.commit({ 'src/index.js': 'console.log("new")' });
+
+      process.env['WORKSPACE_ROOT'] = join(temp, 'workspaces');
+      process.env['REDIS_URL'] = TEST_REDIS_URL;
       const moduleRef = await Test.createTestingModule({
         imports: [WorkerModule],
-      }).compile();
-      process.env['REDIS_URL'] = TEST_REDIS_URL;
+      })
+        .overrideProvider(GitService)
+        .useClass(LocalGitService)
+        .overrideProvider(GitHubClient)
+        .useValue(github)
+        .compile();
       workerApp = await moduleRef.init();
     });
-    afterAll(() => workerApp?.close());
-
-    it('processes a job to COMPLETED', async () => {
-      let during: string | undefined;
-      simulate.mockImplementationOnce(async (job) => {
-        during = await statusOf(job.id);
-      });
-      const { body } = await post(newJob()).expect(201);
-      await vi.waitFor(
-        async () => expect(await statusOf(body.id)).toBe('COMPLETED'),
-        5_000,
-      );
-      expect(during).toBe('ANALYZING');
+    afterAll(async () => {
+      await workerApp?.close();
+      rmSync(temp, { recursive: true, force: true });
     });
 
-    it('retries a failing job, then marks it FAILED', async () => {
-      simulate.mockClear();
-      simulate.mockRejectedValue(new Error('simulated failure'));
-      const { body } = await post(newJob()).expect(201);
-      await vi.waitFor(
-        async () => expect(await statusOf(body.id)).toBe('FAILED'),
-        10_000,
+    it('checks out the exact commit, scans it and completes the job', async () => {
+      const id = await submit(oldSha);
+      await waitForStatus(id, 'COMPLETED');
+
+      const { body } = await request(app.getHttpServer()).get(
+        `${JOBS_URL}/${id}`,
       );
-      expect(simulate).toHaveBeenCalledTimes(3);
-      expect(await (await queue.getJob(body.id))?.getState()).toBe('failed');
+      expect(body).toMatchObject({
+        commitSha: oldSha,
+        checkedOutSha: oldSha,
+        checkoutStatus: 'CHECKED_OUT',
+        checkoutError: null,
+        workspaceFileCount: 3,
+        repositoryScan: {
+          frameworks: ['Express'],
+          sourceDirectories: ['src'],
+          skipped: { sensitive: 1 },
+        },
+      });
+      expect(body.workspaceSizeBytes).toBeGreaterThan(0);
+      expect(body).not.toHaveProperty('workspacePath');
+      expect(JSON.stringify(body)).not.toMatch('hunter2');
+
+      const workspacePath = (await jobRow(id))?.workspacePath;
+      expect(workspacePath?.endsWith(id)).toBe(true);
+      expect(readFileSync(join(workspacePath!, 'src/index.js'), 'utf8')).toBe(
+        'throw new Error("old")',
+      );
+    });
+
+    it('keeps the requested and the checked-out SHA apart', async () => {
+      github.resolveCommitSha.mockResolvedValueOnce(newSha);
+      const id = await submit(newSha.slice(0, 8));
+      await waitForStatus(id, 'COMPLETED');
+      expect(await jobRow(id)).toMatchObject({
+        commitSha: newSha.slice(0, 8),
+        checkedOutSha: newSha,
+      });
+    });
+
+    it('fails at once, without a workspace, on a missing commit', async () => {
+      const id = await submit('d'.repeat(40));
+      await waitForStatus(id, 'FAILED');
+      expect((await queue.getJob(id))?.attemptsMade).toBe(1);
+      const job = await jobRow(id);
+      expect(job).toMatchObject({
+        checkoutStatus: 'FAILED',
+        checkedOutSha: null,
+        checkoutError: `Commit ${'d'.repeat(40)} does not exist in the repository`,
+      });
+      await vi.waitFor(async () =>
+        expect((await jobRow(id))?.workspacePath).toBeNull(),
+      );
+      expect(existsSync(join(temp, 'workspaces', id))).toBe(false);
+    });
+
+    it('retries temporary problems, then marks the job FAILED', async () => {
+      github.resolveCommitSha.mockClear();
+      github.resolveCommitSha.mockRejectedValue(
+        new GitHubError('UNAVAILABLE', 'GitHub could not be reached'),
+      );
+      const id = await submit('abc123');
+      await waitForStatus(id, 'FAILED');
+      expect(github.resolveCommitSha).toHaveBeenCalledTimes(3);
+      expect(await (await queue.getJob(id))?.getState()).toBe('failed');
     }, 15_000);
   });
 });

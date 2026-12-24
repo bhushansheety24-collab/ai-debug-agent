@@ -19,8 +19,23 @@ enum DebugJobStatus {
   PrCreated = "PR_CREATED"
   Failed = "FAILED"
   Cancelled = "CANCELLED"
-  // Temporary: end state of the simulated Phase 2 worker.
+  // Temporary: end state until later phases add the actual debugging.
   Completed = "COMPLETED"
+}
+
+enum RepositoryVisibility {
+  @@type("pg/text@1")
+  Public = "PUBLIC"
+  Private = "PRIVATE"
+  Internal = "INTERNAL"
+}
+
+enum CheckoutStatus {
+  @@type("pg/text@1")
+  NotStarted = "NOT_STARTED"
+  InProgress = "IN_PROGRESS"
+  CheckedOut = "CHECKED_OUT"
+  Failed = "FAILED"
 }
 
 model User {
@@ -36,12 +51,18 @@ model User {
 }
 
 model Repository {
-  id            Uuid       @id @onCreate(uuid(7))
-  userId        Uuid
-  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            Uuid                  @id @onCreate(uuid(7))
+  // Null until authentication exists and repositories can have an owner.
+  userId        Uuid?
+  user          User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   repositoryUrl String
   name          String
-  createdAt     DateTime   @default(now())
+  // GitHub metadata; null only for repositories created before Phase 3.
+  githubId      BigInt(as: number)?   @unique
+  owner         String?
+  defaultBranch String?
+  visibility    RepositoryVisibility?
+  createdAt     DateTime              @default(now())
   debugJobs     DebugJob[]
 
   @@index([userId])
@@ -49,15 +70,25 @@ model Repository {
 }
 
 model DebugJob {
-  id           Uuid           @id @onCreate(uuid(7))
-  repositoryId Uuid
-  repository   Repository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-  errorMessage String
-  // Required by the API; null only for jobs created before Phase 2.
-  commitSha    String?
-  status       DebugJobStatus @default(Pending)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @default(now()) @onCreate(now()) @onUpdate(now())
+  id                 Uuid                  @id @onCreate(uuid(7))
+  repositoryId       Uuid
+  repository         Repository            @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  errorMessage       String
+  // As requested, possibly abbreviated. Required by the API; null only for
+  // jobs created before Phase 2.
+  commitSha          String?
+  // Full SHA that was verified in the workspace.
+  checkedOutSha      String?
+  checkoutStatus     CheckoutStatus        @default(NotStarted)
+  checkoutError      String?
+  // Null when the job has no workspace on disk.
+  workspacePath      String?
+  workspaceSizeBytes BigInt(as: number)?
+  workspaceFileCount Int?
+  repositoryScan     Json(storage: jsonb)?
+  status             DebugJobStatus        @default(Pending)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @default(now()) @onCreate(now()) @onUpdate(now())
 
   @@index([repositoryId])
   @@index([status])

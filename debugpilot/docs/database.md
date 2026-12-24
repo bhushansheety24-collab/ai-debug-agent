@@ -17,6 +17,12 @@ User 1 ──── * Repository 1 ──── * DebugJob
 - A partial unique index allows one unfinished job per repository, commit and
   error message. If the set of finished statuses changes, update both the index
   in `schema.prisma` and `FINISHED_STATUSES` in `debug-job-status.ts`.
+- `Repository.userId` is null until authentication exists. `Repository.githubId`
+  is unique, so a GitHub repository is stored once even if it is renamed. The
+  GitHub columns are null for repositories created before Phase 3.
+- `DebugJob.commitSha` is the SHA as requested, `checkedOutSha` the full one that
+  was verified. `workspacePath` is null when the job has no workspace on disk; it
+  is not returned by the API.
 - `User.email` is unique. `Repository.userId`, `DebugJob.repositoryId` and
   `DebugJob.status` are indexed.
 - `User.password` must only ever store a password hash. Hashing arrives with

@@ -1,7 +1,14 @@
 import { vi, type Mock } from 'vitest';
 
 type FakeModel = Record<
-  'where' | 'orderBy' | 'select' | 'first' | 'all' | 'create' | 'updateFirst',
+  | 'where'
+  | 'orderBy'
+  | 'select'
+  | 'first'
+  | 'all'
+  | 'create'
+  | 'updateFirst'
+  | 'deleteAll',
   Mock
 >;
 
@@ -18,6 +25,7 @@ export function fakeModel(): FakeModel {
     all: vi.fn(),
     create: vi.fn(),
     updateFirst: vi.fn(),
+    deleteAll: vi.fn(),
   };
   return model;
 }

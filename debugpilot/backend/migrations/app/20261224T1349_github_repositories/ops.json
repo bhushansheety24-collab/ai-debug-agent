@@ -1,0 +1,861 @@
+[
+  {
+    "id": "column.public.debug_jobs.checkedOutSha",
+    "label": "Add column \"checkedOutSha\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "checkedOutSha",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"checkedOutSha\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkedOutSha"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"checkedOutSha\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"checkedOutSha\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"checkedOutSha\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"checkedOutSha\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkedOutSha"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"checkedOutSha\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"checkedOutSha\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkedOutSha",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.checkoutError",
+    "label": "Add column \"checkoutError\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "checkoutError",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"checkoutError\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutError"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"checkoutError\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"checkoutError\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"checkoutError\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"checkoutError\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutError"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"checkoutError\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"checkoutError\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutError",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.checkoutStatus",
+    "label": "Add column \"checkoutStatus\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "checkoutStatus",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"checkoutStatus\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutStatus"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"checkoutStatus\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"checkoutStatus\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"checkoutStatus\" text DEFAULT 'NOT_STARTED' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"checkoutStatus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutStatus"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"checkoutStatus\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"checkoutStatus\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutStatus",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"checkoutStatus\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "checkoutStatus",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.repositoryScan",
+    "label": "Add column \"repositoryScan\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "repositoryScan",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"repositoryScan\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "repositoryScan"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"repositoryScan\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"repositoryScan\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"repositoryScan\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"repositoryScan\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "repositoryScan"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"repositoryScan\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"repositoryScan\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "repositoryScan",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.workspaceFileCount",
+    "label": "Add column \"workspaceFileCount\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "workspaceFileCount",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"workspaceFileCount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspaceFileCount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"workspaceFileCount\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"workspaceFileCount\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"workspaceFileCount\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"workspaceFileCount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspaceFileCount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"workspaceFileCount\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"workspaceFileCount\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspaceFileCount",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.workspacePath",
+    "label": "Add column \"workspacePath\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "workspacePath",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"workspacePath\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspacePath"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"workspacePath\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"workspacePath\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"workspacePath\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"workspacePath\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspacePath"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"workspacePath\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"workspacePath\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspacePath",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.workspaceSizeBytes",
+    "label": "Add column \"workspaceSizeBytes\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "workspaceSizeBytes",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"workspaceSizeBytes\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspaceSizeBytes"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"workspaceSizeBytes\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"workspaceSizeBytes\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"workspaceSizeBytes\" int8"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"workspaceSizeBytes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspaceSizeBytes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"workspaceSizeBytes\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"workspaceSizeBytes\" has type \"bigint\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "workspaceSizeBytes",
+          "bigint"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.repositories.defaultBranch",
+    "label": "Add column \"defaultBranch\" to \"repositories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "defaultBranch",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"defaultBranch\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "defaultBranch"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"defaultBranch\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"defaultBranch\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ADD COLUMN \"defaultBranch\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"defaultBranch\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "defaultBranch"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"defaultBranch\" on \"repositories\""
+        }
+      },
+      {
+        "description": "verify column \"defaultBranch\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "defaultBranch",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.repositories.githubId",
+    "label": "Add column \"githubId\" to \"repositories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "githubId",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"githubId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "githubId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"githubId\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"githubId\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ADD COLUMN \"githubId\" int8"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"githubId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "githubId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"githubId\" on \"repositories\""
+        }
+      },
+      {
+        "description": "verify column \"githubId\" has type \"bigint\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "githubId",
+          "bigint"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.repositories.owner",
+    "label": "Add column \"owner\" to \"repositories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "owner",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"owner\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "owner"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"owner\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"owner\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ADD COLUMN \"owner\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"owner\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "owner"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"owner\" on \"repositories\""
+        }
+      },
+      {
+        "description": "verify column \"owner\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "owner",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.repositories.visibility",
+    "label": "Add column \"visibility\" to \"repositories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "visibility",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"visibility\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "visibility"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"visibility\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"visibility\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ADD COLUMN \"visibility\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"visibility\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "visibility"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"visibility\" on \"repositories\""
+        }
+      },
+      {
+        "description": "verify column \"visibility\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "visibility",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.repositories.userId",
+    "label": "Drop NOT NULL on \"repositories\".\"userId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "userId",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"userId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"userId\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"userId\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ALTER COLUMN \"userId\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"userId\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "repositories",
+          "userId",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.debug_jobs.debug_jobs_checkoutStatus_check_a9377d89",
+    "label": "Add check constraint \"debug_jobs_checkoutStatus_check_a9377d89\" on \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "debug_jobs_checkoutStatus_check_a9377d89",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"debug_jobs_checkoutStatus_check_a9377d89\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "debug_jobs_checkoutStatus_check_a9377d89",
+          "public",
+          "\"public\".\"debug_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"debug_jobs_checkoutStatus_check_a9377d89\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"debug_jobs_checkoutStatus_check_a9377d89\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD CONSTRAINT \"debug_jobs_checkoutStatus_check_a9377d89\" CHECK (\"checkoutStatus\" IN ('NOT_STARTED', 'IN_PROGRESS', 'CHECKED_OUT', 'FAILED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"debug_jobs_checkoutStatus_check_a9377d89\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "debug_jobs_checkoutStatus_check_a9377d89",
+          "public",
+          "\"public\".\"debug_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.repositories.repositories_visibility_check_3f183dd8",
+    "label": "Add check constraint \"repositories_visibility_check_3f183dd8\" on \"repositories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "repositories_visibility_check_3f183dd8",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"repositories_visibility_check_3f183dd8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "repositories_visibility_check_3f183dd8",
+          "public",
+          "\"public\".\"repositories\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"repositories_visibility_check_3f183dd8\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"repositories_visibility_check_3f183dd8\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ADD CONSTRAINT \"repositories_visibility_check_3f183dd8\" CHECK (\"visibility\" IN ('PUBLIC', 'PRIVATE', 'INTERNAL'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"repositories_visibility_check_3f183dd8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "repositories_visibility_check_3f183dd8",
+          "public",
+          "\"public\".\"repositories\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.repositories.repositories_githubId_key",
+    "label": "Add unique constraint on \"repositories\" (githubId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "repositories_githubId_key",
+        "table": "repositories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"repositories_githubId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "repositories_githubId_key",
+          "public",
+          "\"public\".\"repositories\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"repositories_githubId_key\" on \"repositories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"repositories_githubId_key\"",
+        "sql": "ALTER TABLE \"public\".\"repositories\" ADD CONSTRAINT \"repositories_githubId_key\" UNIQUE (\"githubId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"repositories_githubId_key\" exists on (githubId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "repositories_githubId_key",
+          "public",
+          "\"public\".\"repositories\"",
+          "u",
+          "[\"githubId\"]"
+        ]
+      }
+    ]
+  }
+]

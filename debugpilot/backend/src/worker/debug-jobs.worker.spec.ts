@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { fakeModel } from '../../test/fake-model.js';
+import type { RepositoryCheckoutService } from '../checkout/repository-checkout.service.js';
 import type { DebugJobPayload } from '../debug-jobs/debug-jobs.queue.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { DebugJobsWorker } from './debug-jobs.worker.js';
@@ -8,11 +9,12 @@ import { DebugJobsWorker } from './debug-jobs.worker.js';
 function setup() {
   const DebugJob = fakeModel();
   DebugJob.updateFirst.mockResolvedValue({ id: 'job-1' });
-  const worker = new DebugJobsWorker({
-    db: { orm: { public: { DebugJob } } },
-  } as never as PrismaService);
-  const simulate = vi.spyOn(worker, 'simulateProcessing').mockResolvedValue();
-  return { DebugJob, worker, simulate };
+  const prepare = vi.fn().mockResolvedValue(undefined);
+  const worker = new DebugJobsWorker(
+    { db: { orm: { public: { DebugJob } } } } as never as PrismaService,
+    { prepare } as never as RepositoryCheckoutService,
+  );
+  return { DebugJob, worker, prepare };
 }
 
 function queueJob(fields: Partial<Job> = {}): Job<DebugJobPayload> {
@@ -27,28 +29,28 @@ function queueJob(fields: Partial<Job> = {}): Job<DebugJobPayload> {
 describe('DebugJobsWorker', () => {
   beforeAll(() => Logger.overrideLogger(false));
 
-  it('moves a job to ANALYZING, processes it, then to COMPLETED', async () => {
-    const { worker, DebugJob, simulate } = setup();
+  it('moves a job to ANALYZING, checks it out, then to COMPLETED', async () => {
+    const { worker, DebugJob, prepare } = setup();
     await worker.process(queueJob());
     expect(DebugJob.where).toHaveBeenCalledWith({ id: 'job-1' });
     expect(DebugJob.updateFirst.mock.calls).toEqual([
       [{ status: 'ANALYZING' }],
       [{ status: 'COMPLETED' }],
     ]);
-    expect(simulate).toHaveBeenCalledOnce();
+    expect(prepare).toHaveBeenCalledExactlyOnceWith({ id: 'job-1' });
   });
 
   it('skips jobs that were deleted, cancelled or already handled', async () => {
-    const { worker, DebugJob, simulate } = setup();
+    const { worker, DebugJob, prepare } = setup();
     DebugJob.updateFirst.mockResolvedValue(null);
     await worker.process(queueJob());
-    expect(simulate).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
     expect(DebugJob.updateFirst).toHaveBeenCalledOnce();
   });
 
-  it('rethrows processing errors so that BullMQ retries', async () => {
-    const { worker, DebugJob, simulate } = setup();
-    simulate.mockRejectedValue(new Error('boom'));
+  it('rethrows checkout errors so that BullMQ retries', async () => {
+    const { worker, DebugJob, prepare } = setup();
+    prepare.mockRejectedValue(new Error('boom'));
     await expect(worker.process(queueJob())).rejects.toThrow('boom');
     expect(DebugJob.updateFirst).toHaveBeenCalledOnce();
   });

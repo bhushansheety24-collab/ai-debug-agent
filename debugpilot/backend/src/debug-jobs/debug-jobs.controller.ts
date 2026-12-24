@@ -14,8 +14,14 @@ import type { Response } from 'express';
 import type { DebugJob, DebugJobStatus } from './debug-job-status.js';
 import { DebugJobsService } from './debug-jobs.service.js';
 import { CreateDebugJobDto } from './dto/create-debug-job.dto.js';
-import { ListDebugJobsDto } from './dto/list-debug-jobs.dto.js';
+import { PaginationDto } from '../common/pagination.dto.js';
 import { UpdateDebugJobStatusDto } from './dto/update-debug-job-status.dto.js';
+
+/** The server's directory layout is not the client's business. */
+function toResponse(job: DebugJob): Omit<DebugJob, 'workspacePath'> {
+  const { workspacePath: _, ...response } = job;
+  return response;
+}
 
 @Controller('debug/jobs')
 export class DebugJobsController {
@@ -33,20 +39,20 @@ export class DebugJobsController {
   }
 
   @Get()
-  findAll(@Query() query: ListDebugJobsDto): Promise<DebugJob[]> {
-    return this.debugJobs.findAll(query);
+  async findAll(@Query() query: PaginationDto) {
+    return (await this.debugJobs.findAll(query)).map(toResponse);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<DebugJob> {
-    return this.debugJobs.findOne(id);
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return toResponse(await this.debugJobs.findOne(id));
   }
 
   @Patch(':id/status')
-  updateStatus(
+  async updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateDebugJobStatusDto,
-  ): Promise<DebugJob> {
-    return this.debugJobs.updateStatus(id, dto.status);
+  ) {
+    return toResponse(await this.debugJobs.updateStatus(id, dto.status));
   }
 }

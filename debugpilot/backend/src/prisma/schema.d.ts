@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'49a2f00321cf28e92d466ce24c99fd43cccc93169e81dad282ddde8a12606d09'>;
+  StorageHashBase<'7b97187706163fd2ae1e5f057c0b49fe5114e0c5606554ff41c1e3cf9fba3c29'>;
 export type ExecutionHash =
   ExecutionHashBase<'333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac'>;
 export type ProfileHash =
@@ -294,6 +294,10 @@ type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
       readonly DebugJob: {
+        readonly checkoutStatus: {
+          readonly output: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
+          readonly input: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
+        };
         readonly status: {
           readonly output:
             | 'PENDING'
@@ -327,6 +331,12 @@ type FieldTypeOverrides = {
             | 'COMPLETED';
         };
       };
+      readonly Repository: {
+        readonly visibility: {
+          readonly output: 'PUBLIC' | 'PRIVATE' | 'INTERNAL';
+          readonly input: 'PUBLIC' | 'PRIVATE' | 'INTERNAL';
+        };
+      };
     };
   };
 };
@@ -349,6 +359,10 @@ export type FieldInputTypes = FieldTypesFromDomain<
 type ColumnTypeOverrides = {
   readonly public: {
     readonly debug_jobs: {
+      readonly checkoutStatus: {
+        readonly output: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
+        readonly input: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
+      };
       readonly status: {
         readonly output:
           | 'PENDING'
@@ -382,6 +396,12 @@ type ColumnTypeOverrides = {
           | 'COMPLETED';
       };
     };
+    readonly repositories: {
+      readonly visibility: {
+        readonly output: 'PUBLIC' | 'PRIVATE' | 'INTERNAL';
+        readonly input: 'PUBLIC' | 'PRIVATE' | 'INTERNAL';
+      };
+    };
   };
 };
 export type StorageColumnTypes = ColumnTypesFromStorage<
@@ -401,24 +421,35 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type public_DebugJob = {
+    checkedOutSha: FieldOutputTypes['public']['DebugJob']['checkedOutSha'];
+    checkoutError: FieldOutputTypes['public']['DebugJob']['checkoutError'];
+    checkoutStatus: FieldOutputTypes['public']['DebugJob']['checkoutStatus'];
     commitSha: FieldOutputTypes['public']['DebugJob']['commitSha'];
     createdAt: FieldOutputTypes['public']['DebugJob']['createdAt'];
     errorMessage: FieldOutputTypes['public']['DebugJob']['errorMessage'];
     id: FieldOutputTypes['public']['DebugJob']['id'];
     repositoryId: FieldOutputTypes['public']['DebugJob']['repositoryId'];
+    repositoryScan: FieldOutputTypes['public']['DebugJob']['repositoryScan'];
     status: FieldOutputTypes['public']['DebugJob']['status'];
     updatedAt: FieldOutputTypes['public']['DebugJob']['updatedAt'];
+    workspaceFileCount: FieldOutputTypes['public']['DebugJob']['workspaceFileCount'];
+    workspacePath: FieldOutputTypes['public']['DebugJob']['workspacePath'];
+    workspaceSizeBytes: FieldOutputTypes['public']['DebugJob']['workspaceSizeBytes'];
     repository: public_Repository;
     readonly [RelationKeys]?: 'repository';
   };
   export type public_Repository = {
     createdAt: FieldOutputTypes['public']['Repository']['createdAt'];
+    defaultBranch: FieldOutputTypes['public']['Repository']['defaultBranch'];
+    githubId: FieldOutputTypes['public']['Repository']['githubId'];
     id: FieldOutputTypes['public']['Repository']['id'];
     name: FieldOutputTypes['public']['Repository']['name'];
+    owner: FieldOutputTypes['public']['Repository']['owner'];
     repositoryUrl: FieldOutputTypes['public']['Repository']['repositoryUrl'];
     userId: FieldOutputTypes['public']['Repository']['userId'];
+    visibility: FieldOutputTypes['public']['Repository']['visibility'];
     debugJobs: public_DebugJob[];
-    user: public_User;
+    user: public_User | null;
     readonly [RelationKeys]?: 'debugJobs' | 'user';
   };
   export type public_User = {
@@ -460,6 +491,28 @@ type ContractBase = Omit<
           readonly table: {
             readonly debug_jobs: {
               columns: {
+                readonly checkedOutSha: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly checkoutError: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly checkoutStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'NOT_STARTED'>;
+                  };
+                  readonly many: false;
+                };
                 readonly commitSha: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -492,6 +545,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly repositoryScan: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -508,6 +567,24 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly workspaceFileCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly workspacePath: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly workspaceSizeBytes: {
+                  readonly dataType: 'pg/int8';
+                  readonly codecId: 'pg/int8number@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
               };
@@ -559,6 +636,18 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly defaultBranch: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly githubId: {
+                  readonly dataType: 'pg/int8';
+                  readonly codecId: 'pg/int8number@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -571,6 +660,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly owner: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly repositoryUrl: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -580,12 +675,18 @@ type ContractBase = Omit<
                 readonly userId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly visibility: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['githubId'] }];
               indexes: readonly [
                 {
                   readonly name: 'repositories_userId_idx_a489d58a';
@@ -651,6 +752,10 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly CheckoutStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['NOT_STARTED', 'IN_PROGRESS', 'CHECKED_OUT', 'FAILED'];
+            };
             readonly DebugJobStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -669,6 +774,10 @@ type ContractBase = Omit<
                 'CANCELLED',
                 'COMPLETED',
               ];
+            };
+            readonly RepositoryVisibility: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PUBLIC', 'PRIVATE', 'INTERNAL'];
             };
           };
         };
@@ -694,6 +803,18 @@ type ContractBase = Omit<
         readonly models: {
           readonly DebugJob: {
             readonly fields: {
+              readonly checkedOutSha: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly checkoutError: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly checkoutStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly commitSha: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -718,6 +839,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly repositoryScan: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -729,6 +854,18 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly typeParams: { readonly precision: 3 };
                 };
+              };
+              readonly workspaceFileCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly workspacePath: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly workspaceSizeBytes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8number@1' };
               };
             };
             readonly relations: {
@@ -749,13 +886,20 @@ type ContractBase = Omit<
               readonly table: 'debug_jobs';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly checkedOutSha: { readonly column: 'checkedOutSha' };
+                readonly checkoutError: { readonly column: 'checkoutError' };
+                readonly checkoutStatus: { readonly column: 'checkoutStatus' };
                 readonly commitSha: { readonly column: 'commitSha' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly errorMessage: { readonly column: 'errorMessage' };
                 readonly id: { readonly column: 'id' };
                 readonly repositoryId: { readonly column: 'repositoryId' };
+                readonly repositoryScan: { readonly column: 'repositoryScan' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly workspaceFileCount: { readonly column: 'workspaceFileCount' };
+                readonly workspacePath: { readonly column: 'workspacePath' };
+                readonly workspaceSizeBytes: { readonly column: 'workspaceSizeBytes' };
               };
             };
           };
@@ -769,6 +913,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly defaultBranch: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly githubId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8number@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -777,13 +929,21 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly owner: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly repositoryUrl: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly userId: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly visibility: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
             readonly relations: {
@@ -801,7 +961,7 @@ type ContractBase = Omit<
               readonly user: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['userId'];
                   readonly targetFields: readonly ['id'];
@@ -813,10 +973,14 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly defaultBranch: { readonly column: 'defaultBranch' };
+                readonly githubId: { readonly column: 'githubId' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
+                readonly owner: { readonly column: 'owner' };
                 readonly repositoryUrl: { readonly column: 'repositoryUrl' };
                 readonly userId: { readonly column: 'userId' };
+                readonly visibility: { readonly column: 'visibility' };
               };
             };
           };
@@ -874,6 +1038,15 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly CheckoutStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'NotStarted'; readonly value: 'NOT_STARTED' },
+              { readonly name: 'InProgress'; readonly value: 'IN_PROGRESS' },
+              { readonly name: 'CheckedOut'; readonly value: 'CHECKED_OUT' },
+              { readonly name: 'Failed'; readonly value: 'FAILED' },
+            ];
+          };
           readonly DebugJobStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -893,8 +1066,22 @@ type ContractBase = Omit<
               { readonly name: 'Completed'; readonly value: 'COMPLETED' },
             ];
           };
+          readonly RepositoryVisibility: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'Public'; readonly value: 'PUBLIC' },
+              { readonly name: 'Private'; readonly value: 'PRIVATE' },
+              { readonly name: 'Internal'; readonly value: 'INTERNAL' },
+            ];
+          };
         };
         readonly enumMemberTypes?: {
+          readonly CheckoutStatus: readonly [
+            { readonly name: 'NotStarted'; readonly value: 'NOT_STARTED' },
+            { readonly name: 'InProgress'; readonly value: 'IN_PROGRESS' },
+            { readonly name: 'CheckedOut'; readonly value: 'CHECKED_OUT' },
+            { readonly name: 'Failed'; readonly value: 'FAILED' },
+          ];
           readonly DebugJobStatus: readonly [
             { readonly name: 'Pending'; readonly value: 'PENDING' },
             { readonly name: 'Queued'; readonly value: 'QUEUED' },
@@ -910,6 +1097,11 @@ type ContractBase = Omit<
             { readonly name: 'Failed'; readonly value: 'FAILED' },
             { readonly name: 'Cancelled'; readonly value: 'CANCELLED' },
             { readonly name: 'Completed'; readonly value: 'COMPLETED' },
+          ];
+          readonly RepositoryVisibility: readonly [
+            { readonly name: 'Public'; readonly value: 'PUBLIC' },
+            { readonly name: 'Private'; readonly value: 'PRIVATE' },
+            { readonly name: 'Internal'; readonly value: 'INTERNAL' },
           ];
         };
       };

@@ -18,7 +18,7 @@ User 1 ──── * Repository 1 ──── * DebugJob 1 ──┬─ * FixR
 - A partial unique index allows one unfinished job per repository, commit and
   error message. If the set of finished statuses changes, update both the index
   in `schema.prisma` and `FINISHED_STATUSES` in `debug-job-status.ts`.
-- `Repository.userId` is null until authentication exists. `Repository.githubId`
+- `Repository.userId` is unused: all users share the repositories. `Repository.githubId`
   is unique, so a GitHub repository is stored once even if it is renamed. The
   GitHub columns are null for repositories created before Phase 3.
 - `DebugJob.commitSha` is the SHA as requested, `checkedOutSha` the full one that
@@ -38,8 +38,7 @@ User 1 ──── * Repository 1 ──── * DebugJob 1 ──┬─ * FixR
 - `FixReview.reviewer` keeps the name of the reviewer when the user is deleted.
 - `User.email` is unique. `Repository.userId`, `DebugJob.repositoryId` and
   `DebugJob.status` are indexed.
-- `User.password` must only ever store a password hash. Hashing arrives with
-  authentication in a later phase.
+- `User.password` must only ever store a password hash. See `password.ts`.
 
 ## Commands
 

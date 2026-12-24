@@ -1,1 +1,39 @@
 @import 'tailwindcss';
+
+@theme {
+  --color-canvas: light-dark(#f8fafc, #0b1220);
+  --color-surface: light-dark(#ffffff, #131c2e);
+  --color-sunken: light-dark(#f1f5f9, #0e1626);
+  --color-line: light-dark(#dbe2ea, #26334a);
+  --color-ink: light-dark(#0f172a, #e6ebf3);
+  --color-muted: light-dark(#526077, #9aa8bf);
+  --color-accent: light-dark(#0f766e, #2dd4bf);
+  --color-accent-hover: light-dark(#115e59, #5eead4);
+  --color-on-accent: light-dark(#ffffff, #042f2e);
+  --color-good: light-dark(#166534, #86efac);
+  --color-good-soft: light-dark(#dcfce7, #12351f);
+  --color-warn: light-dark(#854d0e, #fcd34d);
+  --color-warn-soft: light-dark(#fef3c7, #3a2c0b);
+  --color-bad: light-dark(#b91c1c, #fca5a5);
+  --color-bad-soft: light-dark(#fee2e2, #401a1e);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}

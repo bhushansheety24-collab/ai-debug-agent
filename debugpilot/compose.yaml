@@ -1,0 +1,94 @@
+name: debugpilot
+
+x-backend: &backend
+  restart: unless-stopped
+  env_file: backend/.env
+  environment: &environment
+    DATABASE_URL: postgresql://debugpilot:${POSTGRES_PASSWORD:?Set it in .env, see .env.example}@postgres:5432/debugpilot
+    REDIS_URL: redis://redis:6379
+    PORT: 3000
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  web:
+    build: frontend
+    restart: unless-stopped
+    ports:
+      - ${LISTEN:-127.0.0.1:8080}:80
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    build:
+      context: backend
+      target: api
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1))"
+      interval: 5s
+      retries: 12
+
+  worker:
+    <<: *backend
+    build:
+      context: backend
+      target: worker
+    environment:
+      <<: *environment
+      WORKSPACE_ROOT: /workspaces
+    volumes:
+      - workspaces:/workspaces
+      # Starts the containers in which tests run. This gives the worker full control
+      # of the host, so run DebugPilot on a machine of its own.
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Lets the running step finish.
+    stop_grace_period: 2m
+
+  migrate:
+    build:
+      context: backend
+      target: migrate
+    environment:
+      <<: *environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: debugpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: debugpilot
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U debugpilot -h 127.0.0.1
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: redis-cli ping
+      interval: 3s
+      retries: 20
+
+volumes:
+  postgres:
+  redis:
+  workspaces:

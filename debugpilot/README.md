@@ -1,12 +1,21 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 10, human approval.**
-A background worker checks out the exact commit of each debugging job. On
-request, AI agents explain the job's error, look for the code behind it, combine
-both into one diagnosis, and propose a fix as a diff. The project's own tests can
-then be run with and without the fix in an isolated container, and a person
-approves or rejects the fix. Nothing applies an approved fix to the repository
-yet. There is no authentication, so do not expose the API publicly.
+Autonomous AI debugging agent. Give it an error message and a public GitHub
+repository. It then:
+
+1. checks out the exact commit,
+2. explains the error and looks for the code behind it,
+3. combines both into a root cause,
+4. proposes a fix as a diff,
+5. runs the project's own tests with and without the fix in an isolated container,
+6. waits for a person to approve or reject the fix, and
+7. opens a GitHub pull request with the approved fix, on request.
+
+Steps 1 to 5 run by themselves. Step 7 never happens without step 6, and DebugPilot
+never merges. **Current status: Phase 12, all planned phases are complete.**
+
+To run it on a server, see [Deployment](#deployment). To work on it, see
+[Setup](#setup).
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -96,6 +105,10 @@ cd frontend
 npm install
 npm run dev             # http://localhost:5173
 ```
+
+Open the page and create the first account. After that, registration is closed; see
+[Accounts](#accounts). The development server passes `/api` on to
+`http://localhost:3000`; set `API_URL` to change that.
 
 ## Environment variables
 
@@ -758,6 +771,36 @@ What this means in practice:
   administrator rights on that machine. The API does not need it.
 - The first run downloads the image. Behind a proxy with its own certificate, set
   `SANDBOX_NODE_IMAGE` and `SANDBOX_PYTHON_IMAGE` to images that contain it.
+
+## Deployment
+
+`compose.yaml` runs everything in Docker: the web page, the API, the worker,
+PostgreSQL and Redis. In this directory:
+
+```bash
+cp .env.example .env                    # set POSTGRES_PASSWORD
+cp backend/.env.example backend/.env    # set OPENROUTER_API_KEY and GITHUB_TOKEN
+docker compose up -d --build
+```
+
+Open http://localhost:8080 and create the first account **right away**, because
+whoever comes first gets it. `DATABASE_URL`, `REDIS_URL`, `PORT` and
+`WORKSPACE_ROOT` in `backend/.env` are ignored here.
+
+- **Use a machine of its own.** The worker controls the host's Docker in order to
+  start test containers, which is as powerful as root on the host. The tests
+  themselves run without network and without privileges.
+- **Use HTTPS on the internet.** By default the page is reachable only from the
+  machine itself. Put a web server or tunnel that provides HTTPS in front of it,
+  passing on the `Host` header and setting `X-Forwarded-Proto` and
+  `X-Forwarded-For`. `LISTEN` in `.env` changes the address and port.
+- **Update:** `git pull`, then `docker compose up -d --build`. Migrations run by
+  themselves before the API starts.
+- **Back up:** `docker compose exec postgres pg_dump -U debugpilot debugpilot > backup.sql`
+- **Logs:** `docker compose logs -f api worker`
+
+Services that only host web pages, such as Vercel or Netlify, cannot run it: the
+worker needs to run all the time and needs Docker.
 
 ## Submit a debugging job
 

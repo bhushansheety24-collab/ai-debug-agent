@@ -17,9 +17,14 @@ import { CreateDebugJobDto } from './dto/create-debug-job.dto.js';
 import { PaginationDto } from '../common/pagination.dto.js';
 import { UpdateDebugJobStatusDto } from './dto/update-debug-job-status.dto.js';
 
-/** The server's directory layout is not the client's business. */
-function toResponse(job: DebugJob): Omit<DebugJob, 'workspacePath'> {
-  const { workspacePath: _, ...response } = job;
+/**
+ * Leaves out the server's directory layout, and the code analysis, which has
+ * its own endpoint.
+ */
+function toResponse(
+  job: DebugJob,
+): Omit<DebugJob, 'workspacePath' | 'codeAnalysis'> {
+  const { workspacePath: _, codeAnalysis: __, ...response } = job;
   return response;
 }
 

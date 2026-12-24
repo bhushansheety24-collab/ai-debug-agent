@@ -15,6 +15,6 @@ import { WorkspaceManager } from './workspace.manager.js';
     WorkspaceManager,
     RepositoryScanner,
   ],
-  exports: [RepositoryCheckoutService],
+  exports: [RepositoryCheckoutService, WorkspaceManager],
 })
 export class CheckoutModule {}

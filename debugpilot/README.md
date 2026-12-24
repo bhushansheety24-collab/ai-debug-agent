@@ -1,10 +1,10 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 4, AI debugging engine foundation.**
-An endpoint sends an error to an AI model and returns a validated analysis. It
-is not connected to debugging jobs yet: a background worker checks out the exact
-commit of each job and describes the repository, but does not debug it. There is
-no authentication, so do not expose the API publicly.
+Autonomous AI debugging agent. **Current status: Phase 5, Code Analyzer agent.**
+A background worker checks out the exact commit of each debugging job. On
+request, an AI agent then looks for the code behind the job's error and reports
+its findings. Nothing is fixed yet. There is no authentication, so do not expose
+the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -121,7 +121,7 @@ Node.js needs in order to use it.
 
 ## OpenRouter
 
-Everything except `POST /ai/analyze` works without this.
+Everything except the AI analyses works without a key.
 
 1. Create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys),
    with a credit limit if your account has credit.
@@ -172,18 +172,20 @@ installation tokens; API calls and Git already take their token from there.
 
 All paths start with `/api/v1`.
 
-| Method and path                | Purpose                                          |
-| ------------------------------ | ------------------------------------------------ |
-| `GET /health`                  | Service status                                   |
-| `POST /repositories`           | Register a public GitHub repository              |
-| `GET /repositories`            | List repositories                                |
-| `GET /repositories/:id`        | Get one repository                               |
-| `DELETE /repositories/:id`     | Delete a repository and its jobs                 |
-| `POST /debug/jobs`             | Create and enqueue a job                         |
-| `GET /debug/jobs`              | List jobs                                        |
-| `GET /debug/jobs/:id`          | Get one job                                      |
-| `PATCH /debug/jobs/:id/status` | Set the status, e.g. `{ "status": "CANCELLED" }` |
-| `POST /ai/analyze`             | Analyse an error with AI                         |
+| Method and path                      | Purpose                                          |
+| ------------------------------------ | ------------------------------------------------ |
+| `GET /health`                        | Service status                                   |
+| `POST /repositories`                 | Register a public GitHub repository              |
+| `GET /repositories`                  | List repositories                                |
+| `GET /repositories/:id`              | Get one repository                               |
+| `DELETE /repositories/:id`           | Delete a repository and its jobs                 |
+| `POST /debug/jobs`                   | Create and enqueue a job                         |
+| `GET /debug/jobs`                    | List jobs                                        |
+| `GET /debug/jobs/:id`                | Get one job                                      |
+| `PATCH /debug/jobs/:id/status`       | Set the status, e.g. `{ "status": "CANCELLED" }` |
+| `POST /debug/jobs/:id/code-analysis` | Start the Code Analyzer                          |
+| `GET /debug/jobs/:id/code-analysis`  | Get its status and findings                      |
+| `POST /ai/analyze`                   | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
 Invalid input gives `400` and an unknown ID `404`.
@@ -237,6 +239,45 @@ Statuses: `PENDING`, `QUEUED`, `ANALYZING`, `FIXING`, `TESTING`, `VERIFYING`,
 `PATCH` accepts any of them and only records the status: it does not enqueue the
 job again. A job cancelled before a worker reaches it is skipped. To re-run a
 finished job, post it again.
+
+### Code analysis
+
+`POST /debug/jobs/:id/code-analysis` takes no body. It responds `202` at once, and
+the worker runs the analysis, usually within a minute. Poll the `GET` endpoint
+until `analysisStatus` is `COMPLETED` or `FAILED`:
+
+```json
+{
+  "debugJobId": "01a2a888-b5c8-71ad-af2c-ef9ffe39644a",
+  "analysisStatus": "COMPLETED",
+  "error": null,
+  "summary": "findUserById never finds a user, because it compares a number with a string.",
+  "relevantFiles": ["src/services/profile.js", "src/db/users.js"],
+  "findings": [
+    {
+      "filePath": "src/db/users.js",
+      "lineNumber": 8,
+      "issue": "Strict comparison of a number with a string",
+      "description": "user.id is a number, but id comes from the URL and is a string.",
+      "severity": "HIGH",
+      "confidence": 0.95
+    }
+  ]
+}
+```
+
+- `analysisStatus`: `NOT_STARTED`, `QUEUED`, `IN_PROGRESS`, `COMPLETED` or
+  `FAILED`. `error` says why it failed.
+- `severity`: `LOW`, `MEDIUM`, `HIGH` or `CRITICAL`. `confidence` is the model's
+  own estimate from 0 to 1.
+- `lineNumber` is `null` if the issue has no single line.
+- `relevantFiles` are the files that were shown to the model.
+
+Repeating the `POST` while an analysis is waiting or running changes nothing;
+afterwards it starts a new one, which replaces the result. It responds `409` if
+the job's commit is not checked out or its workspace has expired, and `503` if
+Redis is unavailable. Jobs also report `codeAnalysisStatus` and
+`codeAnalysisError`.
 
 ### AI analysis
 
@@ -329,6 +370,31 @@ Do not point installations with different databases at the same `WORKSPACE_ROOT`
 each would remove the other's workspaces. Keep it outside this project, so that
 its tools do not pick up the checked-out files.
 
+## How the Code Analyzer works
+
+The agent is in `src/ai/agents/code-analyzer`, a LangGraph graph: `START ->
+selectFiles -> analyzeCode -> validateFindings -> END`.
+
+1. **Select files.** File names, line numbers, function names and messages are
+   taken from the error and looked up in the job's workspace. Source directories
+   found by the scanner go before tests, and files imported by the best matches
+   are added. A vague error falls back to entry points such as `main` or `index`.
+2. **Analyze.** Up to 8 files are sent to the model with their imports, functions
+   and numbered lines, 50,000 characters in all. Of files over 200 lines, only the
+   start and the surroundings of relevant lines are sent.
+3. **Validate.** The answer must match the schema. Findings about files the model
+   was not shown are dropped, as are line numbers it did not see.
+
+A failed attempt is repeated once after 10 seconds, except for a missing API key
+or workspace.
+
+It reads only source files inside the job's workspace, never changes or runs
+them, and skips `node_modules`, `.git`, `dist`, `build`, `coverage`, `.next`,
+`vendor`, generated files, files over `MAX_SCAN_FILE_KB`, symlinks, and files that
+may hold secrets, such as `.env`. Passwords, tokens and keys written into the code
+or error are masked before they are sent. That works by pattern and cannot catch
+everything, so do not analyse repositories whose code must stay confidential.
+
 ## Submit a debugging job
 
 With the API and worker running, register a repository:
@@ -347,6 +413,14 @@ curl -X POST http://localhost:3000/api/v1/debug/jobs \
   -d '{"repositoryId":"<repository id>","errorMessage":"TypeError: x is undefined","commitSha":"<commit sha>"}'
 
 curl http://localhost:3000/api/v1/debug/jobs/<job id>   # COMPLETED, with the scan
+```
+
+Once the job is `COMPLETED`, run the Code Analyzer. The worker needs
+`OPENROUTER_API_KEY` for it:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis
+curl http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis   # repeat until COMPLETED
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start

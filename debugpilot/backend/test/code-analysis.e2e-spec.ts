@@ -1,0 +1,220 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { INestApplication, INestApplicationContext } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { CODE_ANALYSIS_QUEUE } from '../src/ai/agents/code-analyzer/code-analysis.queue.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { GitService } from '../src/checkout/git.service.js';
+import { WorkspaceManager } from '../src/checkout/workspace.manager.js';
+import { DEBUG_JOBS_QUEUE } from '../src/debug-jobs/debug-jobs.queue.js';
+import { DebugJobsService } from '../src/debug-jobs/debug-jobs.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { WorkerModule } from '../src/worker/worker.module.js';
+import { createGitRepository, LocalGitService } from './git-fixture.js';
+
+const TEST_REDIS_URL =
+  process.env['TEST_REDIS_URL'] || 'redis://localhost:6379/15';
+const JOBS_URL = '/api/v1/debug/jobs';
+
+// Real PostgreSQL, Redis and Git. Only the requests to OpenRouter are mocked.
+describe('Code analysis (e2e)', () => {
+  let app: INestApplication<App>;
+  let workerApp: INestApplicationContext;
+  let redis: Redis;
+  let queues: Queue[];
+  let temp: string;
+  let repositoryId: string;
+  let jobId: string;
+  let source: ReturnType<typeof createGitRepository>;
+  let commitSha: string;
+  const fetchMock = vi.fn<typeof fetch>();
+  const reply = (content: string) =>
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: 'stop' }] })}\n\n`,
+        ),
+    );
+  const http = () => request(app.getHttpServer());
+  const analysisUrl = (id: string) => `${JOBS_URL}/${id}/code-analysis`;
+  const waitFor = (id: string, analysisStatus: string) =>
+    vi.waitFor(
+      async () => {
+        const { body } = await http().get(analysisUrl(id));
+        expect(body.analysisStatus).toBe(analysisStatus);
+        return body;
+      },
+      // Longer than the delay before a retry.
+      { timeout: 15_000, interval: 50 },
+    );
+  const submitJob = async (): Promise<string> => {
+    const { body } = await http()
+      .post(JOBS_URL)
+      .send({
+        repositoryId,
+        commitSha,
+        errorMessage: `TypeError: ${randomUUID()}\n    at greet (/app/src/user.js:2:15)`,
+      })
+      .expect(201);
+    await vi.waitFor(
+      async () => {
+        const job = await http().get(`${JOBS_URL}/${body.id}`);
+        expect(job.body.status).toBe('COMPLETED');
+      },
+      { timeout: 10_000, interval: 50 },
+    );
+    return body.id;
+  };
+
+  beforeAll(async () => {
+    vi.spyOn(
+      DebugJobsService.prototype,
+      'enqueueWaitingJobs',
+    ).mockResolvedValue();
+    vi.stubGlobal('fetch', fetchMock);
+    process.env['OPENROUTER_API_KEY'] = 'test-key';
+    process.env['OPENROUTER_MODEL'] = 'test/model';
+    process.env['REDIS_URL'] = TEST_REDIS_URL;
+    temp = mkdtempSync(join(tmpdir(), 'debugpilot-e2e-'));
+    process.env['WORKSPACE_ROOT'] = join(temp, 'workspaces');
+
+    redis = new Redis(TEST_REDIS_URL, { maxRetriesPerRequest: null });
+    queues = [DEBUG_JOBS_QUEUE, CODE_ANALYSIS_QUEUE].map(
+      (name) => new Queue(name, { connection: redis }),
+    );
+    for (const queue of queues) await queue.obliterate({ force: true });
+
+    LocalGitService.source = join(temp, 'source');
+    source = createGitRepository(LocalGitService.source);
+    commitSha = source.commit({
+      'src/user.js':
+        'export function greet(user) {\n  return "Hi " + user.name;\n}\n',
+      '.env': 'SECRET=hunter2',
+    });
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+    const workerRef = await Test.createTestingModule({
+      imports: [WorkerModule],
+    })
+      .overrideProvider(GitService)
+      .useClass(LocalGitService)
+      .compile();
+    workerApp = await workerRef.init();
+
+    const repository = await app
+      .get(PrismaService)
+      .db.orm.public.Repository.create({
+        name: 'example',
+        repositoryUrl: 'https://github.com/octo/example',
+      });
+    repositoryId = repository.id;
+    jobId = await submitJob();
+  });
+
+  afterAll(async () => {
+    await app
+      ?.get(PrismaService)
+      .db.orm.public.Repository.where({ id: repositoryId })
+      .deleteAll();
+    for (const queue of queues) await queue.obliterate({ force: true });
+    await workerApp?.close();
+    await app?.close();
+    redis?.disconnect();
+    rmSync(temp, { recursive: true, force: true });
+    vi.unstubAllGlobals();
+  });
+
+  it('is not started by the job itself', async () => {
+    const { body } = await http().get(analysisUrl(jobId)).expect(200);
+    expect(body).toEqual({
+      debugJobId: jobId,
+      analysisStatus: 'NOT_STARTED',
+      error: null,
+      summary: null,
+      relevantFiles: [],
+      findings: [],
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('runs in the worker and stores the findings', async () => {
+    const finding = {
+      filePath: 'src/user.js',
+      lineNumber: 2,
+      issue: 'Missing null check',
+      description: 'user may be undefined.',
+      severity: 'HIGH',
+      confidence: 0.9,
+    };
+    reply(JSON.stringify({ summary: 'One issue.', findings: [finding] }));
+    const { body: accepted } = await http()
+      .post(analysisUrl(jobId))
+      .expect(202);
+    expect(accepted.analysisStatus).toBe('QUEUED');
+
+    expect(await waitFor(jobId, 'COMPLETED')).toEqual({
+      debugJobId: jobId,
+      analysisStatus: 'COMPLETED',
+      error: null,
+      summary: 'One issue.',
+      relevantFiles: ['src/user.js'],
+      findings: [finding],
+    });
+    const sent = fetchMock.mock.calls[0]![1]?.body as string;
+    expect(sent).toContain('user.name');
+    expect(sent).not.toContain('hunter2');
+
+    // The job itself is unchanged, and its workspace still matches the commit.
+    const { body: job } = await http().get(`${JOBS_URL}/${jobId}`);
+    expect(job).toMatchObject({
+      status: 'COMPLETED',
+      codeAnalysisStatus: 'COMPLETED',
+    });
+    expect(job).not.toHaveProperty('codeAnalysis');
+  });
+
+  it('retries a malformed answer, then reports the failure', async () => {
+    fetchMock.mockClear();
+    reply('no JSON');
+    await http().post(analysisUrl(jobId)).expect(202);
+    expect(await waitFor(jobId, 'FAILED')).toMatchObject({
+      error: 'The AI service returned an unusable answer',
+      summary: null,
+      findings: [],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // A failed analysis can be requested again.
+    reply('{"summary":"Nothing found.","findings":[]}');
+    await http().post(analysisUrl(jobId)).expect(202);
+    await waitFor(jobId, 'COMPLETED');
+  }, 30_000);
+
+  it('refuses unknown jobs, and jobs without a workspace', async () => {
+    await http().post(analysisUrl(randomUUID())).expect(404);
+    await http().get(analysisUrl(randomUUID())).expect(404);
+    await http().post(analysisUrl('..%2F..')).expect(400);
+    const id = await submitJob();
+    await workerApp.get(WorkspaceManager, { strict: false }).remove(id);
+    await http().post(analysisUrl(id)).expect(409);
+  });
+
+  it('fails if the workspace has vanished from the disk', async () => {
+    const id = await submitJob();
+    rmSync(join(temp, 'workspaces', id), { recursive: true });
+    await http().post(analysisUrl(id)).expect(202);
+    expect((await waitFor(id, 'FAILED')).error).toMatch(/no longer exists/);
+  });
+});

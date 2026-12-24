@@ -6,5 +6,6 @@ import { OpenRouterService } from './services/openrouter.service.js';
 @Module({
   controllers: [AiController],
   providers: [AiAnalysisService, OpenRouterService],
+  exports: [OpenRouterService],
 })
 export class AiModule {}

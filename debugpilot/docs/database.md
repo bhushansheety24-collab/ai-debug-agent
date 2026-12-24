@@ -23,6 +23,9 @@ User 1 ──── * Repository 1 ──── * DebugJob
 - `DebugJob.commitSha` is the SHA as requested, `checkedOutSha` the full one that
   was verified. `workspacePath` is null when the job has no workspace on disk; it
   is not returned by the API.
+- `DebugJob.codeAnalysis` holds the Code Analyzer's validated result as JSON:
+  `summary`, `findings` and `relevantFiles`. It is null unless
+  `codeAnalysisStatus` is `COMPLETED`. Only the latest result is kept.
 - `User.email` is unique. `Repository.userId`, `DebugJob.repositoryId` and
   `DebugJob.status` are indexed.
 - `User.password` must only ever store a password hash. Hashing arrives with

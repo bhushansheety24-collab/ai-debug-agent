@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
+import { CodeAnalyzerModule } from '../ai/agents/code-analyzer/code-analyzer.module.js';
 import { CheckoutModule } from '../checkout/checkout.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { DebugJobsWorker } from './debug-jobs.worker.js';
 
 @Module({
-  imports: [PrismaModule, CheckoutModule],
+  imports: [PrismaModule, CheckoutModule, CodeAnalyzerModule],
   providers: [DebugJobsWorker],
 })
 export class WorkerModule {}

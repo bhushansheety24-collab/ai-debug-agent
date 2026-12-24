@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7b97187706163fd2ae1e5f057c0b49fe5114e0c5606554ff41c1e3cf9fba3c29'>;
+  StorageHashBase<'a6dd474b31cd34c55d808543eaa66315eab6b1a66e7e5af88b41d244a16e0113'>;
 export type ExecutionHash =
   ExecutionHashBase<'333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac'>;
 export type ProfileHash =
@@ -298,6 +298,10 @@ type FieldTypeOverrides = {
           readonly output: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
           readonly input: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
         };
+        readonly codeAnalysisStatus: {
+          readonly output: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+          readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+        };
         readonly status: {
           readonly output:
             | 'PENDING'
@@ -363,6 +367,10 @@ type ColumnTypeOverrides = {
         readonly output: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
         readonly input: 'NOT_STARTED' | 'IN_PROGRESS' | 'CHECKED_OUT' | 'FAILED';
       };
+      readonly codeAnalysisStatus: {
+        readonly output: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+        readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+      };
       readonly status: {
         readonly output:
           | 'PENDING'
@@ -424,6 +432,9 @@ export namespace Models {
     checkedOutSha: FieldOutputTypes['public']['DebugJob']['checkedOutSha'];
     checkoutError: FieldOutputTypes['public']['DebugJob']['checkoutError'];
     checkoutStatus: FieldOutputTypes['public']['DebugJob']['checkoutStatus'];
+    codeAnalysis: FieldOutputTypes['public']['DebugJob']['codeAnalysis'];
+    codeAnalysisError: FieldOutputTypes['public']['DebugJob']['codeAnalysisError'];
+    codeAnalysisStatus: FieldOutputTypes['public']['DebugJob']['codeAnalysisStatus'];
     commitSha: FieldOutputTypes['public']['DebugJob']['commitSha'];
     createdAt: FieldOutputTypes['public']['DebugJob']['createdAt'];
     errorMessage: FieldOutputTypes['public']['DebugJob']['errorMessage'];
@@ -504,6 +515,28 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly checkoutStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'NOT_STARTED'>;
+                  };
+                  readonly many: false;
+                };
+                readonly codeAnalysis: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly codeAnalysisError: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly codeAnalysisStatus: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
@@ -756,6 +789,16 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['NOT_STARTED', 'IN_PROGRESS', 'CHECKED_OUT', 'FAILED'];
             };
+            readonly CodeAnalysisStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'NOT_STARTED',
+                'QUEUED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'FAILED',
+              ];
+            };
             readonly DebugJobStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -812,6 +855,18 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly checkoutStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly codeAnalysis: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly codeAnalysisError: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly codeAnalysisStatus: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -889,6 +944,9 @@ type ContractBase = Omit<
                 readonly checkedOutSha: { readonly column: 'checkedOutSha' };
                 readonly checkoutError: { readonly column: 'checkoutError' };
                 readonly checkoutStatus: { readonly column: 'checkoutStatus' };
+                readonly codeAnalysis: { readonly column: 'codeAnalysis' };
+                readonly codeAnalysisError: { readonly column: 'codeAnalysisError' };
+                readonly codeAnalysisStatus: { readonly column: 'codeAnalysisStatus' };
                 readonly commitSha: { readonly column: 'commitSha' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly errorMessage: { readonly column: 'errorMessage' };
@@ -1047,6 +1105,16 @@ type ContractBase = Omit<
               { readonly name: 'Failed'; readonly value: 'FAILED' },
             ];
           };
+          readonly CodeAnalysisStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'NotStarted'; readonly value: 'NOT_STARTED' },
+              { readonly name: 'Queued'; readonly value: 'QUEUED' },
+              { readonly name: 'InProgress'; readonly value: 'IN_PROGRESS' },
+              { readonly name: 'Completed'; readonly value: 'COMPLETED' },
+              { readonly name: 'Failed'; readonly value: 'FAILED' },
+            ];
+          };
           readonly DebugJobStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -1080,6 +1148,13 @@ type ContractBase = Omit<
             { readonly name: 'NotStarted'; readonly value: 'NOT_STARTED' },
             { readonly name: 'InProgress'; readonly value: 'IN_PROGRESS' },
             { readonly name: 'CheckedOut'; readonly value: 'CHECKED_OUT' },
+            { readonly name: 'Failed'; readonly value: 'FAILED' },
+          ];
+          readonly CodeAnalysisStatus: readonly [
+            { readonly name: 'NotStarted'; readonly value: 'NOT_STARTED' },
+            { readonly name: 'Queued'; readonly value: 'QUEUED' },
+            { readonly name: 'InProgress'; readonly value: 'IN_PROGRESS' },
+            { readonly name: 'Completed'; readonly value: 'COMPLETED' },
             { readonly name: 'Failed'; readonly value: 'FAILED' },
           ];
           readonly DebugJobStatus: readonly [

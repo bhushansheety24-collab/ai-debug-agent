@@ -1,4 +1,4 @@
-import { mkdir, readdir, realpath, rm } from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -52,6 +52,13 @@ export class WorkspaceManager
     await mkdir(path, { mode: 0o700 });
     await this.recordPath(debugJobId, path);
     return path;
+  }
+
+  /** Returns the path of a job's workspace, or null if it is not on disk. */
+  async locate(debugJobId: string): Promise<string | null> {
+    const path = await this.pathFor(debugJobId);
+    const stats = await lstat(path).catch(() => null);
+    return stats?.isDirectory() ? path : null;
   }
 
   async remove(debugJobId: string): Promise<void> {

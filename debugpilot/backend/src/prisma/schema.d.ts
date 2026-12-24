@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'f249e240b6520a0229820736950e5f064625c0a0b0987c3e1056be23307a25f9'>;
+  StorageHashBase<'78fb73eb373bc24465300e47a43d4422470a4f5199e684452ed50bd9fdb862e0'>;
 export type ExecutionHash =
   ExecutionHashBase<'333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac'>;
 export type ProfileHash =
@@ -306,6 +306,10 @@ type FieldTypeOverrides = {
           readonly output: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
           readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
         };
+        readonly rootCauseAnalysisStatus: {
+          readonly output: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+          readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+        };
         readonly status: {
           readonly output:
             | 'PENDING'
@@ -376,6 +380,10 @@ type ColumnTypeOverrides = {
         readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
       };
       readonly errorAnalysisStatus: {
+        readonly output: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+        readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+      };
+      readonly rootCauseAnalysisStatus: {
         readonly output: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
         readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
       };
@@ -452,6 +460,9 @@ export namespace Models {
     id: FieldOutputTypes['public']['DebugJob']['id'];
     repositoryId: FieldOutputTypes['public']['DebugJob']['repositoryId'];
     repositoryScan: FieldOutputTypes['public']['DebugJob']['repositoryScan'];
+    rootCauseAnalysis: FieldOutputTypes['public']['DebugJob']['rootCauseAnalysis'];
+    rootCauseAnalysisError: FieldOutputTypes['public']['DebugJob']['rootCauseAnalysisError'];
+    rootCauseAnalysisStatus: FieldOutputTypes['public']['DebugJob']['rootCauseAnalysisStatus'];
     status: FieldOutputTypes['public']['DebugJob']['status'];
     updatedAt: FieldOutputTypes['public']['DebugJob']['updatedAt'];
     workspaceFileCount: FieldOutputTypes['public']['DebugJob']['workspaceFileCount'];
@@ -615,6 +626,28 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/jsonb';
                   readonly codecId: 'pg/jsonb@1';
                   readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly rootCauseAnalysis: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly rootCauseAnalysisError: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly rootCauseAnalysisStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'NOT_STARTED'>;
+                  };
                   readonly many: false;
                 };
                 readonly status: {
@@ -943,6 +976,18 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
               };
+              readonly rootCauseAnalysis: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly rootCauseAnalysisError: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly rootCauseAnalysisStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1001,6 +1046,9 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly repositoryId: { readonly column: 'repositoryId' };
                 readonly repositoryScan: { readonly column: 'repositoryScan' };
+                readonly rootCauseAnalysis: { readonly column: 'rootCauseAnalysis' };
+                readonly rootCauseAnalysisError: { readonly column: 'rootCauseAnalysisError' };
+                readonly rootCauseAnalysisStatus: { readonly column: 'rootCauseAnalysisStatus' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly workspaceFileCount: { readonly column: 'workspaceFileCount' };

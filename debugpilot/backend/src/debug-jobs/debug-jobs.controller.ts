@@ -23,11 +23,15 @@ import { UpdateDebugJobStatusDto } from './dto/update-debug-job-status.dto.js';
  */
 function toResponse(
   job: DebugJob,
-): Omit<DebugJob, 'workspacePath' | 'codeAnalysis' | 'errorAnalysis'> {
+): Omit<
+  DebugJob,
+  'workspacePath' | 'codeAnalysis' | 'errorAnalysis' | 'rootCauseAnalysis'
+> {
   const {
     workspacePath: _,
     codeAnalysis: __,
     errorAnalysis: ___,
+    rootCauseAnalysis: ____,
     ...response
   } = job;
   return response;

@@ -1,10 +1,10 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 6, Error Analyzer agent.**
+Autonomous AI debugging agent. **Current status: Phase 7, Root Cause agent.**
 A background worker checks out the exact commit of each debugging job. On
-request, one AI agent explains the job's error, and another looks for the code
-behind it. Their findings are not combined into a diagnosis yet, and nothing is
-fixed. There is no authentication, so do not expose the API publicly.
+request, one AI agent explains the job's error, another looks for the code behind
+it, and a third combines both into one diagnosis. Nothing is fixed yet. There is
+no authentication, so do not expose the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -173,22 +173,24 @@ installation tokens; API calls and Git already take their token from there.
 
 All paths start with `/api/v1`.
 
-| Method and path                       | Purpose                                          |
-| ------------------------------------- | ------------------------------------------------ |
-| `GET /health`                         | Service status                                   |
-| `POST /repositories`                  | Register a public GitHub repository              |
-| `GET /repositories`                   | List repositories                                |
-| `GET /repositories/:id`               | Get one repository                               |
-| `DELETE /repositories/:id`            | Delete a repository and its jobs                 |
-| `POST /debug/jobs`                    | Create and enqueue a job                         |
-| `GET /debug/jobs`                     | List jobs                                        |
-| `GET /debug/jobs/:id`                 | Get one job                                      |
-| `PATCH /debug/jobs/:id/status`        | Set the status, e.g. `{ "status": "CANCELLED" }` |
-| `POST /debug/jobs/:id/error-analysis` | Start the Error Analyzer                         |
-| `GET /debug/jobs/:id/error-analysis`  | Get its status and assessment                    |
-| `POST /debug/jobs/:id/code-analysis`  | Start the Code Analyzer                          |
-| `GET /debug/jobs/:id/code-analysis`   | Get its status and findings                      |
-| `POST /ai/analyze`                    | Analyse an error with AI                         |
+| Method and path                            | Purpose                                          |
+| ------------------------------------------ | ------------------------------------------------ |
+| `GET /health`                              | Service status                                   |
+| `POST /repositories`                       | Register a public GitHub repository              |
+| `GET /repositories`                        | List repositories                                |
+| `GET /repositories/:id`                    | Get one repository                               |
+| `DELETE /repositories/:id`                 | Delete a repository and its jobs                 |
+| `POST /debug/jobs`                         | Create and enqueue a job                         |
+| `GET /debug/jobs`                          | List jobs                                        |
+| `GET /debug/jobs/:id`                      | Get one job                                      |
+| `PATCH /debug/jobs/:id/status`             | Set the status, e.g. `{ "status": "CANCELLED" }` |
+| `POST /debug/jobs/:id/error-analysis`      | Start the Error Analyzer                         |
+| `GET /debug/jobs/:id/error-analysis`       | Get its status and assessment                    |
+| `POST /debug/jobs/:id/code-analysis`       | Start the Code Analyzer                          |
+| `GET /debug/jobs/:id/code-analysis`        | Get its status and findings                      |
+| `POST /debug/jobs/:id/root-cause-analysis` | Start the Root Cause agent                       |
+| `GET /debug/jobs/:id/root-cause-analysis`  | Get its status and diagnosis                     |
+| `POST /ai/analyze`                         | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
 Invalid input gives `400` and an unknown ID `404`.
@@ -325,6 +327,46 @@ the job's commit is not checked out or its workspace has expired, and `503` if
 Redis is unavailable. Jobs also report the status and error of
 each agent, such as `codeAnalysisStatus` and `codeAnalysisError`.
 
+### Root cause analysis
+
+`POST /debug/jobs/:id/root-cause-analysis` needs a completed error analysis and
+code analysis of the job, and responds `409` naming what is missing. Otherwise it
+works like the other two. `analysis` in the response of the `GET` endpoint:
+
+```json
+{
+  "rootCause": "User IDs from the URL are strings, but are compared with numbers.",
+  "explanation": "findUserById uses ===, which is never true for 7 and \"7\".",
+  "confidence": 0.95,
+  "severity": "HIGH",
+  "location": { "filePath": "src/db/users.js", "lineNumber": 8 },
+  "causalChain": [
+    {
+      "description": "findUserById returns undefined for every user.",
+      "location": { "filePath": "src/db/users.js", "lineNumber": 8 }
+    },
+    {
+      "description": "getUserProfile reads name from undefined.",
+      "location": { "filePath": "src/services/profile.js", "lineNumber": 6 }
+    }
+  ],
+  "supportingFindings": [],
+  "alternativeCauses": [
+    { "cause": "The user was deleted.", "confidence": 0.05 }
+  ]
+}
+```
+
+- `rootCause` is `null` if the evidence does not show the cause. `explanation`
+  then says what is missing.
+- `location` is `null` if the cause is not in the code that the agent saw, for
+  example in the configuration.
+- `causalChain` leads from the root cause to the error.
+- `supportingFindings` are findings of the code analysis, in the same form. The
+  example leaves them out.
+
+The diagnosis is not updated when another analysis is repeated. Repeat it too.
+
 ### AI analysis
 
 `POST /ai/analyze` takes an error message (up to 20,000 characters) and
@@ -458,6 +500,20 @@ may hold secrets, such as `.env`. Passwords, tokens and keys written into the co
 or error are masked before they are sent. That works by pattern and cannot catch
 everything, so do not analyse repositories whose code must stay confidential.
 
+## How the Root Cause agent works
+
+The agent is in `src/ai/agents/root-cause`, a LangGraph graph: `START ->
+collectEvidence -> diagnose -> validateDiagnosis -> END`.
+
+1. **Collect evidence.** The files that the Code Analyzer used are read again from
+   the workspace, those with findings first, with the same limits and protection
+   of secrets.
+2. **Diagnose.** The model gets the error, both analyses and this code. It is told
+   to check the analyses against the code and to look for the origin of a wrong
+   value instead of the place where it caused the error.
+3. **Validate.** The answer must match the schema. Locations in files the model
+   was not shown and findings that do not exist are dropped.
+
 ## Submit a debugging job
 
 With the API and worker running, register a repository:
@@ -487,6 +543,10 @@ curl http://localhost:3000/api/v1/debug/jobs/<job id>/error-analysis  # repeat u
 
 curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis
 curl http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis   # repeat until COMPLETED
+
+# When both are COMPLETED:
+curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis
+curl http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis   # repeat until COMPLETED
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start

@@ -4,6 +4,7 @@ import {
   parseModelJson,
   toModelJsonSchema,
 } from '../../schemas/model-json.js';
+import { groundLocation } from '../shared/ground-location.js';
 import type { RelevantFile } from './relevant-files.service.js';
 
 const findingSchema = z.strictObject({
@@ -60,15 +61,9 @@ export function parseCodeFindings(
     codeFindingsSchema,
     raw,
   );
-  const shown = new Map(files.map((file) => [file.path, file.code]));
   const grounded = findings.flatMap((finding) => {
-    const filePath = finding.filePath.replace(/^\.\//, '');
-    const code = shown.get(filePath);
-    if (code === undefined) return [];
-    const { lineNumber } = finding;
-    const seen =
-      lineNumber !== null && `\n${code}`.includes(`\n${lineNumber}: `);
-    return [{ ...finding, filePath, lineNumber: seen ? lineNumber : null }];
+    const location = groundLocation(finding, files);
+    return location ? [{ ...finding, ...location }] : [];
   });
   if (findings.length > 0 && grounded.length === 0) {
     throw invalidResponse('all findings are about unknown files');

@@ -26,7 +26,8 @@ User 1 ──── * Repository 1 ──── * DebugJob
 - `DebugJob.codeAnalysis` holds the Code Analyzer's validated result as JSON:
   `summary`, `findings` and `relevantFiles`. It is null unless
   `codeAnalysisStatus` is `COMPLETED`. Only the latest result is kept.
-  `errorAnalysis` is the same for the Error Analyzer.
+  `errorAnalysis` and `rootCauseAnalysis` are the same for the Error Analyzer and
+  the Root Cause agent.
 - `User.email` is unique. `Repository.userId`, `DebugJob.repositoryId` and
   `DebugJob.status` are indexed.
 - `User.password` must only ever store a password hash. Hashing arrives with

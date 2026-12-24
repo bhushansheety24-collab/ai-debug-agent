@@ -3,6 +3,28 @@ import type { DebugJob } from '../../../debug-jobs/debug-job-status.js';
 import type { AnalysisState, AnalysisStore } from './analysis-store.js';
 import type { AnalysisQueue } from './analysis.queue.js';
 
+export interface AnalysisResponse<T> {
+  debugJobId: string;
+  analysisStatus: AnalysisState['status'];
+  /** Why the analysis failed. */
+  error: string | null;
+  /** Null unless the status is COMPLETED. */
+  analysis: T | null;
+}
+
+export function toAnalysisResponse<T>(
+  debugJobId: string,
+  { status, error, result }: AnalysisState,
+): AnalysisResponse<T> {
+  return {
+    debugJobId,
+    analysisStatus: status,
+    error,
+    // Written only by the agent, after validation.
+    analysis: result as T | null,
+  };
+}
+
 /** Lets the API request an agent's analysis, which runs in the worker. */
 export class AnalysisRequests {
   constructor(

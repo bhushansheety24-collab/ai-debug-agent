@@ -34,11 +34,14 @@ export interface RelevantFile {
   code: string;
 }
 
-interface Candidate {
+interface FileFocus {
   path: string;
-  score: number;
   /** Lines to show, the most important first. */
   focus: number[];
+}
+
+interface Candidate extends FileFocus {
+  score: number;
 }
 
 /** Finds the source files that most likely matter for an error. */
@@ -157,9 +160,10 @@ export class RelevantFilesService {
     }
   }
 
-  private async excerpts(
+  /** Reads the relevant parts of files, as far as the limits allow. */
+  async excerpts(
     workspace: string,
-    candidates: Candidate[],
+    candidates: FileFocus[],
   ): Promise<RelevantFile[]> {
     const files: RelevantFile[] = [];
     let remaining = MAX_CODE_CHARS;

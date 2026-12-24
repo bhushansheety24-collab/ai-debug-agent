@@ -1,0 +1,239 @@
+[
+  {
+    "id": "column.public.debug_jobs.rootCauseAnalysis",
+    "label": "Add column \"rootCauseAnalysis\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rootCauseAnalysis",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rootCauseAnalysis\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysis"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"rootCauseAnalysis\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"rootCauseAnalysis\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"rootCauseAnalysis\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rootCauseAnalysis\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysis"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"rootCauseAnalysis\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"rootCauseAnalysis\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysis",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.rootCauseAnalysisError",
+    "label": "Add column \"rootCauseAnalysisError\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rootCauseAnalysisError",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rootCauseAnalysisError\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisError"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"rootCauseAnalysisError\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"rootCauseAnalysisError\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"rootCauseAnalysisError\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rootCauseAnalysisError\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisError"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"rootCauseAnalysisError\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"rootCauseAnalysisError\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisError",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.rootCauseAnalysisStatus",
+    "label": "Add column \"rootCauseAnalysisStatus\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rootCauseAnalysisStatus",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rootCauseAnalysisStatus\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisStatus"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"rootCauseAnalysisStatus\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"rootCauseAnalysisStatus\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"rootCauseAnalysisStatus\" text DEFAULT 'NOT_STARTED' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rootCauseAnalysisStatus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisStatus"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"rootCauseAnalysisStatus\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"rootCauseAnalysisStatus\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisStatus",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"rootCauseAnalysisStatus\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "rootCauseAnalysisStatus",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.debug_jobs.debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b",
+    "label": "Add check constraint \"debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b\" on \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b",
+          "public",
+          "\"public\".\"debug_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD CONSTRAINT \"debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b\" CHECK (\"rootCauseAnalysisStatus\" IN ('NOT_STARTED', 'QUEUED', 'IN_PROGRESS', 'COMPLETED', 'FAILED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b",
+          "public",
+          "\"public\".\"debug_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

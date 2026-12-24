@@ -275,6 +275,33 @@
                   "kind": "scalar"
                 }
               },
+              "rootCauseAnalysis": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "rootCauseAnalysisError": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "rootCauseAnalysisStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "AnalysisStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -384,6 +411,15 @@
                 },
                 "repositoryScan": {
                   "column": "repositoryScan"
+                },
+                "rootCauseAnalysis": {
+                  "column": "rootCauseAnalysis"
+                },
+                "rootCauseAnalysisError": {
+                  "column": "rootCauseAnalysisError"
+                },
+                "rootCauseAnalysisStatus": {
+                  "column": "rootCauseAnalysisStatus"
                 },
                 "status": {
                   "column": "status"
@@ -654,6 +690,11 @@
                   "prefix": "debug_jobs_errorAnalysisStatus_check"
                 },
                 {
+                  "expression": "\"rootCauseAnalysisStatus\" IN ('NOT_STARTED', 'QUEUED', 'IN_PROGRESS', 'COMPLETED', 'FAILED')",
+                  "name": "debug_jobs_rootCauseAnalysisStatus_check_0ec0b54b",
+                  "prefix": "debug_jobs_rootCauseAnalysisStatus_check"
+                },
+                {
                   "expression": "\"status\" IN ('PENDING', 'QUEUED', 'ANALYZING', 'FIXING', 'TESTING', 'VERIFYING', 'AWAITING_APPROVAL', 'APPROVED', 'REJECTED', 'APPLYING', 'PR_CREATED', 'FAILED', 'CANCELLED', 'COMPLETED')",
                   "name": "debug_jobs_status_check_e662dfe9",
                   "prefix": "debug_jobs_status_check"
@@ -771,6 +812,31 @@
                   "codecId": "pg/jsonb@1",
                   "dataType": "pg/jsonb",
                   "nullable": true
+                },
+                "rootCauseAnalysis": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "rootCauseAnalysisError": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "rootCauseAnalysisStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "NOT_STARTED"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AnalysisStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -1086,7 +1152,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f249e240b6520a0229820736950e5f064625c0a0b0987c3e1056be23307a25f9"
+    "storageHash": "78fb73eb373bc24465300e47a43d4422470a4f5199e684452ed50bd9fdb862e0"
   },
   "execution": {
     "executionHash": "333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac",

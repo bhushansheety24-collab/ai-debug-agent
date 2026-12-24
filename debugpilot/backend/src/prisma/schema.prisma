@@ -102,6 +102,9 @@ model DebugJob {
   errorAnalysis       Json(storage: jsonb)?
   errorAnalysisStatus AnalysisStatus    @default(NotStarted)
   errorAnalysisError  String?
+  rootCauseAnalysis       Json(storage: jsonb)?
+  rootCauseAnalysisStatus AnalysisStatus    @default(NotStarted)
+  rootCauseAnalysisError  String?
   status             DebugJobStatus        @default(Pending)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @default(now()) @onCreate(now()) @onUpdate(now())

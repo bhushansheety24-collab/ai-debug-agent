@@ -10,6 +10,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { CODE_ANALYSIS_QUEUE } from '../src/ai/agents/code-analyzer/code-analysis.queue.js';
 import { ERROR_ANALYSIS_QUEUE } from '../src/ai/agents/error-analyzer/error-analysis.queue.js';
+import { ROOT_CAUSE_QUEUE } from '../src/ai/agents/root-cause/root-cause.queue.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { GitService } from '../src/checkout/git.service.js';
@@ -87,9 +88,12 @@ describe('Agents (e2e)', () => {
     process.env['WORKSPACE_ROOT'] = join(temp, 'workspaces');
 
     redis = new Redis(TEST_REDIS_URL, { maxRetriesPerRequest: null });
-    queues = [DEBUG_JOBS_QUEUE, CODE_ANALYSIS_QUEUE, ERROR_ANALYSIS_QUEUE].map(
-      (name) => new Queue(name, { connection: redis }),
-    );
+    queues = [
+      DEBUG_JOBS_QUEUE,
+      CODE_ANALYSIS_QUEUE,
+      ERROR_ANALYSIS_QUEUE,
+      ROOT_CAUSE_QUEUE,
+    ].map((name) => new Queue(name, { connection: redis }));
     for (const queue of queues) await queue.obliterate({ force: true });
 
     LocalGitService.source = join(temp, 'source');
@@ -265,5 +269,64 @@ describe('Agents (e2e)', () => {
     });
     expect(job).not.toHaveProperty('errorAnalysis');
     await http().post(`${JOBS_URL}/${randomUUID()}/error-analysis`).expect(404);
+  });
+
+  it('combines both analyses into a diagnosis', async () => {
+    const id = await submitJob();
+    const url = `${JOBS_URL}/${id}/root-cause-analysis`;
+    const { body: refused } = await http().post(url).expect(409);
+    expect(refused.message).toBe(
+      'Complete these first: error analysis, code analysis',
+    );
+
+    const location = { filePath: 'src/user.js', lineNumber: 2 };
+    const finding = {
+      ...location,
+      issue: 'Missing null check',
+      description: 'user may be undefined.',
+      severity: 'HIGH',
+      confidence: 0.9,
+    };
+    const run = async (path: string, answer: object) => {
+      reply(JSON.stringify(answer));
+      await http().post(`${JOBS_URL}/${id}/${path}`).expect(202);
+      return vi.waitFor(
+        async () => {
+          const { body } = await http().get(`${JOBS_URL}/${id}/${path}`);
+          expect(body.analysisStatus).toBe('COMPLETED');
+          return body;
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+    };
+    await run('error-analysis', {
+      errorType: 'TypeError',
+      category: 'NULL_REFERENCE',
+      summary: 'Something was undefined.',
+      severity: 'HIGH',
+      confidence: 0.8,
+      originFrame: 0,
+      possibleCauses: [],
+      missingInformation: [],
+    });
+    await run('code-analysis', { summary: 'One issue.', findings: [finding] });
+    const diagnosis = {
+      rootCause: 'greet is called without a user.',
+      explanation: 'Line 2 reads user.name unchecked.',
+      confidence: 0.9,
+      severity: 'HIGH',
+      location,
+      causalChain: [{ description: 'user.name is read.', location }],
+      alternativeCauses: [],
+    };
+    const { analysis } = await run('root-cause-analysis', {
+      ...diagnosis,
+      supportingFindings: [0],
+    });
+    expect(analysis).toEqual({ ...diagnosis, supportingFindings: [finding] });
+
+    const { body: job } = await http().get(`${JOBS_URL}/${id}`);
+    expect(job.rootCauseAnalysisStatus).toBe('COMPLETED');
+    expect(job).not.toHaveProperty('rootCauseAnalysis');
   });
 });

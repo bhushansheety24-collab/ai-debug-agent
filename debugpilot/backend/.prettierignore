@@ -1,0 +1,4 @@
+dist
+migrations
+src/prisma/schema.json
+src/prisma/schema.d.ts

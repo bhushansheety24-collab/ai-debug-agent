@@ -1,0 +1,3 @@
+src/prisma/schema.json linguist-generated
+src/prisma/schema.d.ts linguist-generated
+migrations/snapshots/** linguist-generated

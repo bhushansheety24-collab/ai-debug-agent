@@ -1,0 +1,53 @@
+// use prisma-8
+
+capabilities {
+  +postgres15
+  +postgresDriver
+}
+
+enum DebugJobStatus {
+  @@type("pg/text@1")
+  Pending   = "PENDING"
+  Running   = "RUNNING"
+  Completed = "COMPLETED"
+  Failed    = "FAILED"
+}
+
+model User {
+  id           Uuid         @id @onCreate(uuid(7))
+  name         String
+  email        String       @unique
+  // Must only ever hold a password hash, never plain text.
+  password     String
+  createdAt    DateTime     @default(now())
+  repositories Repository[]
+
+  @@map("users")
+}
+
+model Repository {
+  id            Uuid       @id @onCreate(uuid(7))
+  userId        Uuid
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repositoryUrl String
+  name          String
+  createdAt     DateTime   @default(now())
+  debugJobs     DebugJob[]
+
+  @@index([userId])
+  @@map("repositories")
+}
+
+model DebugJob {
+  id           Uuid           @id @onCreate(uuid(7))
+  repositoryId Uuid
+  repository   Repository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  errorMessage String
+  status       DebugJobStatus @default(Pending)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @default(now()) @onCreate(now()) @onUpdate(now())
+
+  @@index([repositoryId])
+  @@index([status])
+  @@map("debug_jobs")
+}

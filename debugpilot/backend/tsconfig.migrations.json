@@ -1,0 +1,14 @@
+{
+  // Prisma generates migrations with extensionless type imports, which
+  // `nodenext` resolution rejects, so they are checked in bundler mode.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "declaration": false,
+    "incremental": false
+  },
+  "include": ["migrations"],
+  "exclude": ["node_modules"]
+}

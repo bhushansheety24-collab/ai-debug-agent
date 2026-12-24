@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'346ab38e9060fa7f87c2780ec8530d3abd05e3f00b123752dd921fec22575c8c'>;
+  StorageHashBase<'4fd942c4bd8383a7761bf97017695f12fed8a9cd528810e2d4f5472017b098f1'>;
 export type ExecutionHash =
-  ExecutionHashBase<'333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac'>;
+  ExecutionHashBase<'14ecf2a9953917b89e83207eebb2d013aca433412fae47ede2f342399e8dcd79'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -351,6 +351,12 @@ type FieldTypeOverrides = {
           readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
         };
       };
+      readonly FixReview: {
+        readonly decision: {
+          readonly output: 'APPROVED' | 'REJECTED';
+          readonly input: 'APPROVED' | 'REJECTED';
+        };
+      };
       readonly Repository: {
         readonly visibility: {
           readonly output: 'PUBLIC' | 'PRIVATE' | 'INTERNAL';
@@ -436,6 +442,12 @@ type ColumnTypeOverrides = {
         readonly input: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
       };
     };
+    readonly fix_reviews: {
+      readonly decision: {
+        readonly output: 'APPROVED' | 'REJECTED';
+        readonly input: 'APPROVED' | 'REJECTED';
+      };
+    };
     readonly repositories: {
       readonly visibility: {
         readonly output: 'PUBLIC' | 'PRIVATE' | 'INTERNAL';
@@ -491,7 +503,19 @@ export namespace Models {
     workspacePath: FieldOutputTypes['public']['DebugJob']['workspacePath'];
     workspaceSizeBytes: FieldOutputTypes['public']['DebugJob']['workspaceSizeBytes'];
     repository: public_Repository;
-    readonly [RelationKeys]?: 'repository';
+    reviews: public_FixReview[];
+    readonly [RelationKeys]?: 'repository' | 'reviews';
+  };
+  export type public_FixReview = {
+    comment: FieldOutputTypes['public']['FixReview']['comment'];
+    createdAt: FieldOutputTypes['public']['FixReview']['createdAt'];
+    debugJobId: FieldOutputTypes['public']['FixReview']['debugJobId'];
+    decision: FieldOutputTypes['public']['FixReview']['decision'];
+    fixId: FieldOutputTypes['public']['FixReview']['fixId'];
+    id: FieldOutputTypes['public']['FixReview']['id'];
+    testVerdict: FieldOutputTypes['public']['FixReview']['testVerdict'];
+    debugJob: public_DebugJob;
+    readonly [RelationKeys]?: 'debugJob';
   };
   export type public_Repository = {
     createdAt: FieldOutputTypes['public']['Repository']['createdAt'];
@@ -521,6 +545,7 @@ export namespace Models {
 export declare const models: {
   public: {
     DebugJob: Models.public_DebugJob;
+    FixReview: Models.public_FixReview;
     Repository: Models.public_Repository;
     User: Models.public_User;
   };
@@ -791,6 +816,78 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly fix_reviews: {
+              columns: {
+                readonly comment: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly debugJobId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly decision: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly fixId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly testVerdict: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'fix_reviews_debugJobId_idx_9c9fb1f1';
+                  readonly prefix: 'fix_reviews_debugJobId_idx';
+                  readonly columns: readonly ['debugJobId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'fix_reviews';
+                    readonly columns: readonly ['debugJobId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'debug_jobs';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly repositories: {
               columns: {
                 readonly createdAt: {
@@ -954,6 +1051,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['PUBLIC', 'PRIVATE', 'INTERNAL'];
             };
+            readonly ReviewDecision: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['APPROVED', 'REJECTED'];
+            };
           };
         };
       };
@@ -966,6 +1067,10 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly debug_jobs: { readonly namespace: 'public' & NamespaceId; readonly model: 'DebugJob' };
+    readonly fix_reviews: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'FixReview';
+    };
     readonly repositories: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Repository';
@@ -1116,6 +1221,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly reviews: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'FixReview';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['debugJobId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'debug_jobs';
@@ -1150,6 +1266,69 @@ type ContractBase = Omit<
                 readonly workspaceFileCount: { readonly column: 'workspaceFileCount' };
                 readonly workspacePath: { readonly column: 'workspacePath' };
                 readonly workspaceSizeBytes: { readonly column: 'workspaceSizeBytes' };
+              };
+            };
+          };
+          readonly FixReview: {
+            readonly fields: {
+              readonly comment: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly debugJobId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly decision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly fixId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly testVerdict: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly debugJob: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DebugJob';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['debugJobId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'fix_reviews';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly comment: { readonly column: 'comment' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly debugJobId: { readonly column: 'debugJobId' };
+                readonly decision: { readonly column: 'decision' };
+                readonly fixId: { readonly column: 'fixId' };
+                readonly id: { readonly column: 'id' };
+                readonly testVerdict: { readonly column: 'testVerdict' };
               };
             };
           };
@@ -1334,6 +1513,13 @@ type ContractBase = Omit<
               { readonly name: 'Internal'; readonly value: 'INTERNAL' },
             ];
           };
+          readonly ReviewDecision: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'Approved'; readonly value: 'APPROVED' },
+              { readonly name: 'Rejected'; readonly value: 'REJECTED' },
+            ];
+          };
         };
         readonly enumMemberTypes?: {
           readonly AnalysisStatus: readonly [
@@ -1369,6 +1555,10 @@ type ContractBase = Omit<
             { readonly name: 'Public'; readonly value: 'PUBLIC' },
             { readonly name: 'Private'; readonly value: 'PRIVATE' },
             { readonly name: 'Internal'; readonly value: 'INTERNAL' },
+          ];
+          readonly ReviewDecision: readonly [
+            { readonly name: 'Approved'; readonly value: 'APPROVED' },
+            { readonly name: 'Rejected'; readonly value: 'REJECTED' },
           ];
         };
       };
@@ -1426,6 +1616,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'debug_jobs';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'fix_reviews';
+            readonly field: 'id';
             readonly namespace: 'public';
           };
         },

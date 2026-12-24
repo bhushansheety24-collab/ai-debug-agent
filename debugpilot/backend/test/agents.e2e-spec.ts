@@ -388,5 +388,69 @@ describe('Agents (e2e)', () => {
         }),
       { timeout: 5_000, interval: 50 },
     );
+
+    // A person decides about the fix, once it is tested.
+    const reviewUrl = `${JOBS_URL}/${id}/review`;
+    const { body: untested } = await http().get(reviewUrl).expect(200);
+    expect(untested).toMatchObject({
+      reviewStatus: 'NOT_READY',
+      blockers: ['The current fix has not been tested'],
+      diagnosis: { rootCause: diagnosis.rootCause },
+      fix: { diff: proposal.diff },
+      history: [],
+    });
+    const { fixId } = untested;
+    const decide = (decision: string, other: object = {}) =>
+      http()
+        .post(reviewUrl)
+        .send({ decision, fixId, ...other });
+    await decide('APPROVED').expect(409);
+    await decide('APPROVED', { fixId: 'x' }).expect(400);
+    // Setting the status of the job is not an approval.
+    await http()
+      .patch(`${JOBS_URL}/${id}/status`)
+      .send({ status: 'APPROVED' })
+      .expect(200);
+    expect((await http().get(reviewUrl)).body.reviewStatus).toBe('NOT_READY');
+
+    // In place of a sandbox.
+    await app
+      .get(PrismaService)
+      .db.orm.public.DebugJob.where({ id })
+      .updateFirst({
+        status: 'COMPLETED',
+        testRunStatus: 'COMPLETED',
+        testRun: { fixId, verdict: 'NO_REGRESSION' },
+      });
+    await decide('APPROVED').expect(409);
+    const { body: approved } = await decide('APPROVED', {
+      acceptUnproven: true,
+      comment: 'Checked by hand',
+    }).expect(201);
+    expect(approved).toMatchObject({
+      reviewStatus: 'APPROVED',
+      history: [
+        {
+          decision: 'APPROVED',
+          comment: 'Checked by hand',
+          testVerdict: 'NO_REGRESSION',
+          fixId,
+        },
+      ],
+    });
+    const { body: rejected } = await decide('REJECTED').expect(201);
+    expect(rejected.reviewStatus).toBe('REJECTED');
+    expect(
+      rejected.history.map((r: { decision: string }) => r.decision),
+    ).toEqual(['REJECTED', 'APPROVED']);
+
+    // A new fix needs a new decision.
+    fix.edits[0]!.newText = '  return "Hi " + (user?.name ?? "you");';
+    await run('fix-proposal', fix);
+    const { body: changed } = await http().get(reviewUrl);
+    expect(changed).toMatchObject({ reviewStatus: 'NOT_READY', testRun: null });
+    expect(changed.fixId).not.toBe(fixId);
+    expect(changed.history).toHaveLength(2);
+    await decide('REJECTED').expect(409);
   });
 });

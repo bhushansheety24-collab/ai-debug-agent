@@ -1,12 +1,12 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 9, Docker sandbox and Test agent.**
+Autonomous AI debugging agent. **Current status: Phase 10, human approval.**
 A background worker checks out the exact commit of each debugging job. On
 request, AI agents explain the job's error, look for the code behind it, combine
 both into one diagnosis, and propose a fix as a diff. The project's own tests can
-then be run with and without the fix in an isolated container. Nothing applies the
-fix to the repository yet. There is no authentication, so do not expose the API
-publicly.
+then be run with and without the fix in an isolated container, and a person
+approves or rejects the fix. Nothing applies an approved fix to the repository
+yet. There is no authentication, so do not expose the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -201,6 +201,8 @@ All paths start with `/api/v1`.
 | `GET /debug/jobs/:id/fix-proposal`         | Get its status and proposed change               |
 | `POST /debug/jobs/:id/test-run`            | Test the proposed fix in a sandbox               |
 | `GET /debug/jobs/:id/test-run`             | Get the status and result of the tests           |
+| `GET /debug/jobs/:id/review`               | Get everything needed to decide about the fix    |
+| `POST /debug/jobs/:id/review`              | Approve or reject the fix                        |
 | `POST /ai/analyze`                         | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
@@ -420,6 +422,7 @@ in the response of the `GET` endpoint:
 
 ```json
 {
+  "fixId": "9f2c...",
   "verdict": "FIXED",
   "runtime": "Node.js",
   "directory": ".",
@@ -452,7 +455,45 @@ in the response of the `GET` endpoint:
 is `FAILED`, and `error` says why, if the project has no tests, its dependencies
 cannot be installed or Docker is not available.
 
-The result is not updated when the fix proposal is repeated. Repeat it too.
+`fixId` identifies the tested fix. The result does not count for another one, so
+repeat the test run after a new fix proposal.
+
+### Review
+
+Only a person can approve a fix: no agent and no part of the worker does.
+
+`GET /debug/jobs/:id/review` shows what to decide about: `errorMessage`,
+`commitSha`, `diagnosis`, `fix` with its diff, and `testRun`. In addition:
+
+- `reviewStatus`: `NOT_READY` (it cannot be approved; `blockers` says why),
+  `PENDING`, `APPROVED` or `REJECTED`.
+- `warnings`: reasons to doubt the fix, for example that the tests passed without
+  it too.
+- `fixId`: identifies this exact change on this exact commit.
+- `history`: all decisions about fixes of this job, the latest first.
+
+`POST /debug/jobs/:id/review` records a decision and responds `201` with the same
+data:
+
+```json
+{
+  "decision": "APPROVED",
+  "fixId": "<fixId from GET>",
+  "comment": "Optional, up to 2,000 characters",
+  "acceptUnproven": false
+}
+```
+
+- `decision` is `APPROVED` or `REJECTED`. You can change it by posting again.
+- A fix can be approved only after a test run. Unless the verdict is `FIXED`, that
+  also needs `"acceptUnproven": true`. Rejecting is always possible.
+- It responds `409` if one of these rules is broken, or if the fix has changed since
+  you read it.
+
+An approval is for one `fixId` and one test verdict. If the fix is proposed again
+with another change, or its tests end differently, the approval no longer counts.
+Approving changes no code. The `status` of the job has nothing to do with it:
+setting that to `APPROVED` approves nothing.
 
 ### AI analysis
 
@@ -689,6 +730,12 @@ curl http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal   # repeat un
 # If it proposes a change, and Docker runs on the worker's machine:
 curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/test-run
 curl http://localhost:3000/api/v1/debug/jobs/<job id>/test-run   # repeat until COMPLETED
+
+# Read the diagnosis, the diff and the tests, then decide:
+curl http://localhost:3000/api/v1/debug/jobs/<job id>/review
+curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/review \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"APPROVED","fixId":"<fixId>"}'
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start

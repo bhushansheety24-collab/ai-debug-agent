@@ -9,6 +9,7 @@ import {
   type CommandResult,
   type DockerSandbox,
 } from '../../../sandbox/docker-sandbox.js';
+import { fixIdOf } from '../../../reviews/fix-id.js';
 import { WorkspaceReader } from '../code-analyzer/workspace-reader.js';
 import type { FixProposal } from '../fix/fix.schema.js';
 import { applyEdits } from '../fix/patch.js';
@@ -28,6 +29,8 @@ export interface TestResult extends CommandResult {
 
 /** What is stored on the debugging job. */
 export interface TestRun {
+  /** The fix that was tested; see fixIdOf(). */
+  fixId: string;
   /**
    * FIXED: the tests failed before the fix and pass with it.
    * NO_REGRESSION: they pass both times, so they do not cover the error.
@@ -61,7 +64,8 @@ export class TestAgent extends AnalysisAgent {
     // Written only by the Fix agent, after validation.
     const fix = job.fixProposal as unknown as FixProposal | null;
     // The API checked this too, but the fix may have been restarted since.
-    if (!fix?.edits.length) {
+    const fixId = fixIdOf(job);
+    if (!fix || !fixId) {
       throw new AnalysisError(
         'A fix with a code change must be proposed first',
       );
@@ -78,9 +82,8 @@ export class TestAgent extends AnalysisAgent {
     try {
       const sandbox = await this.sandboxes.open(job.id, plan.image);
       try {
-        return await this.test(sandbox, plan, changes, () =>
-          sandbox.copyIn(workspace, files),
-        );
+        await sandbox.copyIn(workspace, files);
+        return { fixId, ...(await this.test(sandbox, plan, changes)) };
       } finally {
         await sandbox.close();
       }
@@ -94,9 +97,7 @@ export class TestAgent extends AnalysisAgent {
     sandbox: DockerSandbox,
     plan: TestPlan,
     changes: Map<string, string>,
-    copyProject: () => Promise<void>,
-  ): Promise<TestRun> {
-    await copyProject();
+  ): Promise<Omit<TestRun, 'fixId'>> {
     if (plan.install) {
       const { command, directory } = plan.install;
       const install = await sandbox.run(command, directory, plan.env);

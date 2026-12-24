@@ -3,7 +3,7 @@
 The data model lives in `backend/src/prisma/schema.prisma`.
 
 ```
-User 1 ──── * Repository 1 ──── * DebugJob
+User 1 ──── * Repository 1 ──── * DebugJob 1 ──── * FixReview
 ```
 
 - Deleting a user deletes its repositories; deleting a repository deletes its
@@ -28,6 +28,9 @@ User 1 ──── * Repository 1 ──── * DebugJob
   `codeAnalysisStatus` is `COMPLETED`. Only the latest result is kept.
   `errorAnalysis`, `rootCauseAnalysis` and `fixProposal` are the same for the Error
   Analyzer, the Root Cause agent and the Fix agent, and `testRun` for the Test agent.
+- `FixReview` holds a person's decisions about fixes. Rows are only added, never
+  changed. `fixId` is a hash of the commit and the edits, so a decision counts only
+  for that exact fix. Deleting a job deletes its reviews.
 - `User.email` is unique. `Repository.userId`, `DebugJob.repositoryId` and
   `DebugJob.status` are indexed.
 - `User.password` must only ever store a password hash. Hashing arrives with

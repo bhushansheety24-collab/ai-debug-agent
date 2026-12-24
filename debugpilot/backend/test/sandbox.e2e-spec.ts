@@ -69,6 +69,7 @@ test('adds', () => assert.equal(add(2, 2), 4));
     const DebugJob = fakeModel();
     DebugJob.updateFirst.mockResolvedValue({
       id,
+      checkedOutSha: 'a'.repeat(40),
       fixProposal: {
         edits: [
           {

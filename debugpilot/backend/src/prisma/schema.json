@@ -8,6 +8,10 @@
       "model": "DebugJob",
       "namespace": "public"
     },
+    "fix_reviews": {
+      "model": "FixReview",
+      "namespace": "public"
+    },
     "repositories": {
       "model": "Repository",
       "namespace": "public"
@@ -142,6 +146,19 @@
               {
                 "name": "Internal",
                 "value": "INTERNAL"
+              }
+            ]
+          },
+          "ReviewDecision": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "Approved",
+                "value": "APPROVED"
+              },
+              {
+                "name": "Rejected",
+                "value": "REJECTED"
               }
             ]
           }
@@ -417,6 +434,21 @@
                   "model": "Repository",
                   "namespace": "public"
                 }
+              },
+              "reviews": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "debugJobId"
+                  ]
+                },
+                "to": {
+                  "model": "FixReview",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -511,6 +543,113 @@
               },
               "namespaceId": "public",
               "table": "debug_jobs"
+            }
+          },
+          "FixReview": {
+            "fields": {
+              "comment": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "debugJobId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "decision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ReviewDecision",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "fixId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "testVerdict": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "debugJob": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "debugJobId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "DebugJob",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "comment": {
+                  "column": "comment"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "debugJobId": {
+                  "column": "debugJobId"
+                },
+                "decision": {
+                  "column": "decision"
+                },
+                "fixId": {
+                  "column": "fixId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "testVerdict": {
+                  "column": "testVerdict"
+                }
+              },
+              "namespaceId": "public",
+              "table": "fix_reviews"
             }
           },
           "Repository": {
@@ -1067,6 +1206,103 @@
               },
               "uniques": []
             },
+            "fix_reviews": {
+              "checks": [
+                {
+                  "expression": "\"decision\" IN ('APPROVED', 'REJECTED')",
+                  "name": "fix_reviews_decision_check_4de9524a",
+                  "prefix": "fix_reviews_decision_check"
+                }
+              ],
+              "columns": {
+                "comment": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "debugJobId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "decision": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "ReviewDecision",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "fixId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "testVerdict": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "fix_reviews_debugJobId_idx_9c9fb1f1"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "debugJobId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "fix_reviews"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "debug_jobs"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "debugJobId"
+                  ],
+                  "name": "fix_reviews_debugJobId_idx_9c9fb1f1",
+                  "prefix": "fix_reviews_debugJobId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "repositories": {
               "checks": [
                 {
@@ -1277,6 +1513,13 @@
                 "PRIVATE",
                 "INTERNAL"
               ]
+            },
+            "ReviewDecision": {
+              "kind": "valueSet",
+              "values": [
+                "APPROVED",
+                "REJECTED"
+              ]
             }
           }
         },
@@ -1284,10 +1527,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "346ab38e9060fa7f87c2780ec8530d3abd05e3f00b123752dd921fec22575c8c"
+    "storageHash": "4fd942c4bd8383a7761bf97017695f12fed8a9cd528810e2d4f5472017b098f1"
   },
   "execution": {
-    "executionHash": "333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac",
+    "executionHash": "14ecf2a9953917b89e83207eebb2d013aca433412fae47ede2f342399e8dcd79",
     "mutations": {
       "defaults": [
         {
@@ -1319,6 +1562,17 @@
           "ref": {
             "entry": "debug_jobs",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "fix_reviews",
+            "field": "id",
             "namespace": "public"
           }
         },

@@ -47,6 +47,12 @@ enum AnalysisStatus {
   Failed = "FAILED"
 }
 
+enum ReviewDecision {
+  @@type("pg/text@1")
+  Approved = "APPROVED"
+  Rejected = "REJECTED"
+}
+
 model User {
   id           Uuid         @id @onCreate(uuid(7))
   name         String
@@ -111,6 +117,7 @@ model DebugJob {
   testRun             Json(storage: jsonb)?
   testRunStatus       AnalysisStatus    @default(NotStarted)
   testRunError        String?
+  reviews            FixReview[]
   status             DebugJobStatus        @default(Pending)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @default(now()) @onCreate(now()) @onUpdate(now())
@@ -121,4 +128,21 @@ model DebugJob {
   // hashed because long text does not fit in an index entry.
   @@index(expression: sql`"repositoryId", "commitSha", md5("errorMessage")`, unique: true, where: sql`status NOT IN ('COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'PR_CREATED')`, name: "debug_jobs_unfinished_key")
   @@map("debug_jobs")
+}
+
+// A person's decision about one exact fix. Rows are only ever added.
+model FixReview {
+  id          Uuid           @id @onCreate(uuid(7))
+  debugJobId  Uuid
+  debugJob    DebugJob       @relation(fields: [debugJobId], references: [id], onDelete: Cascade)
+  // Hash of the reviewed commit and edits; see fix-id.ts.
+  fixId       String
+  decision    ReviewDecision
+  comment     String?
+  // Result of the tests that the person saw; null if there was none.
+  testVerdict String?
+  createdAt   DateTime       @default(now())
+
+  @@index([debugJobId])
+  @@map("fix_reviews")
 }

@@ -16,6 +16,7 @@ import { TestAgent } from './test.agent.js';
 const job = {
   id: 'job-1',
   workspacePath: '/srv/workspaces/job-1' as string | null,
+  checkedOutSha: 'a'.repeat(40),
   fixProposalStatus: 'COMPLETED',
   fixProposal: {
     edits: [
@@ -97,6 +98,7 @@ describe('TestAgent', () => {
       'package.json',
     ]);
     expect(stored()).toEqual({
+      fixId: expect.stringMatching(/^[0-9a-f]{64}$/),
       verdict: 'NO_REGRESSION',
       runtime: 'Node.js',
       directory: '.',

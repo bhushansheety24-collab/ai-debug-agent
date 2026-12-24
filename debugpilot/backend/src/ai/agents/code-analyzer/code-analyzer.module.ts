@@ -21,7 +21,7 @@ import { WorkspaceReader } from './workspace-reader.js';
     RelevantFilesService,
     WorkspaceReader,
   ],
-  exports: [RelevantFilesService],
+  exports: [RelevantFilesService, WorkspaceReader],
 })
 export class CodeAnalyzerModule {}
 

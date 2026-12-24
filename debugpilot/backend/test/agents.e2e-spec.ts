@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication, INestApplicationContext } from '@nestjs/common';
@@ -10,6 +10,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { CODE_ANALYSIS_QUEUE } from '../src/ai/agents/code-analyzer/code-analysis.queue.js';
 import { ERROR_ANALYSIS_QUEUE } from '../src/ai/agents/error-analyzer/error-analysis.queue.js';
+import { FIX_QUEUE } from '../src/ai/agents/fix/fix.queue.js';
 import { ROOT_CAUSE_QUEUE } from '../src/ai/agents/root-cause/root-cause.queue.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -93,6 +94,7 @@ describe('Agents (e2e)', () => {
       CODE_ANALYSIS_QUEUE,
       ERROR_ANALYSIS_QUEUE,
       ROOT_CAUSE_QUEUE,
+      FIX_QUEUE,
     ].map((name) => new Queue(name, { connection: redis }));
     for (const queue of queues) await queue.obliterate({ force: true });
 
@@ -271,13 +273,15 @@ describe('Agents (e2e)', () => {
     await http().post(`${JOBS_URL}/${randomUUID()}/error-analysis`).expect(404);
   });
 
-  it('combines both analyses into a diagnosis', async () => {
+  it('combines both analyses into a diagnosis and proposes a fix', async () => {
     const id = await submitJob();
     const url = `${JOBS_URL}/${id}/root-cause-analysis`;
     const { body: refused } = await http().post(url).expect(409);
     expect(refused.message).toBe(
       'Complete these first: error analysis, code analysis',
     );
+    const fixUrl = `${JOBS_URL}/${id}/fix-proposal`;
+    await http().post(fixUrl).expect(409);
 
     const location = { filePath: 'src/user.js', lineNumber: 2 };
     const finding = {
@@ -328,5 +332,43 @@ describe('Agents (e2e)', () => {
     const { body: job } = await http().get(`${JOBS_URL}/${id}`);
     expect(job.rootCauseAnalysisStatus).toBe('COMPLETED');
     expect(job).not.toHaveProperty('rootCauseAnalysis');
+
+    const fix = {
+      summary: 'Greets a missing user as a guest.',
+      confidence: 0.8,
+      risk: 'LOW',
+      edits: [
+        {
+          filePath: 'src/user.js',
+          startLine: 2,
+          oldText: '  return "Hi " + user.name;',
+          newText: '  return "Hi " + (user?.name ?? "guest");',
+        },
+      ],
+      sideEffects: [],
+      verificationSteps: ['Call greet() without a user.'],
+    };
+    const { analysis: proposal } = await run('fix-proposal', fix);
+    expect(proposal).toEqual({
+      ...fix,
+      diff: `--- a/src/user.js
++++ b/src/user.js
+@@ -1,3 +1,3 @@
+ export function greet(user) {
+-  return "Hi " + user.name;
++  return "Hi " + (user?.name ?? "guest");
+ }
+`,
+    });
+    // It is only a proposal.
+    const workspace = await workerApp
+      .get(WorkspaceManager, { strict: false })
+      .locate(id);
+    expect(readFileSync(join(workspace!, 'src/user.js'), 'utf8')).toContain(
+      'return "Hi " + user.name;',
+    );
+    const { body: fixed } = await http().get(`${JOBS_URL}/${id}`);
+    expect(fixed.fixProposalStatus).toBe('COMPLETED');
+    expect(fixed).not.toHaveProperty('fixProposal');
   });
 });

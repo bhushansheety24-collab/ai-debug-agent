@@ -4,7 +4,7 @@ import {
   parseModelJson,
   toModelJsonSchema,
 } from '../../schemas/model-json.js';
-import { groundLocation } from '../shared/ground-location.js';
+import { groundLocation } from '../shared/code-location.js';
 import type { RelevantFile } from './relevant-files.service.js';
 
 const findingSchema = z.strictObject({

@@ -11,6 +11,7 @@ import {
   agentTimeoutMs,
   type RepositoryMetadata,
 } from '../shared/analysis-agent.js';
+import { filesToRead } from '../shared/code-location.js';
 import { redactSecrets } from '../shared/redact-secrets.js';
 import {
   diagnosisJsonSchema,
@@ -58,7 +59,7 @@ export function createRootCauseGraph(
   const collectEvidence = async (state: State): Promise<Update> => ({
     files: await relevantFiles.excerpts(
       state.workspace,
-      filesToRead(state.errorAnalysis, state.codeAnalysis),
+      evidenceFiles(state.errorAnalysis, state.codeAnalysis),
     ),
   });
 
@@ -105,24 +106,21 @@ export function createRootCauseGraph(
 }
 
 /** Files with findings first, then the others that the Code Analyzer chose. */
-function filesToRead(
+function evidenceFiles(
   { origin }: ErrorAnalysis,
   { findings, relevantFiles }: CodeAnalysis,
-): { path: string; focus: number[] }[] {
-  const paths = new Set([
-    ...findings.map((finding) => finding.filePath),
-    ...relevantFiles,
-  ]);
-  return [...paths].map((path) => ({
-    path,
-    focus: [
-      ...findings
-        .filter((finding) => finding.filePath === path)
-        .flatMap((finding) => finding.lineNumber ?? []),
-      // The error's paths are often absolute.
-      ...(origin && `/${origin.filePath}`.endsWith(`/${path}`)
-        ? [origin.lineNumber]
+) {
+  // The error's paths are often absolute.
+  const originPath =
+    origin &&
+    relevantFiles.find((path) => `/${origin.filePath}`.endsWith(`/${path}`));
+  return filesToRead(
+    [
+      ...findings,
+      ...(originPath
+        ? [{ filePath: originPath, lineNumber: origin.lineNumber }]
         : []),
     ],
-  }));
+    relevantFiles,
+  );
 }

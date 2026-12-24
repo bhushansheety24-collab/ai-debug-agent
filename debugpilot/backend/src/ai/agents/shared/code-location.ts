@@ -20,3 +20,24 @@ export function groundLocation(
     lineNumber !== null && `\n${file.code}`.includes(`\n${lineNumber}: `);
   return { filePath, lineNumber: seen ? lineNumber : null };
 }
+
+/**
+ * Lists files to show to a model, with the lines that matter: the files of the
+ * locations first, then the other paths.
+ */
+export function filesToRead(
+  locations: CodeLocation[],
+  otherPaths: string[],
+): { path: string; focus: number[] }[] {
+  const focus = new Map<string, number[]>();
+  for (const { filePath, lineNumber } of locations) {
+    focus.set(filePath, [
+      ...(focus.get(filePath) ?? []),
+      ...(lineNumber === null ? [] : [lineNumber]),
+    ]);
+  }
+  for (const path of otherPaths) {
+    if (!focus.has(path)) focus.set(path, []);
+  }
+  return [...focus].map(([path, lines]) => ({ path, focus: lines }));
+}

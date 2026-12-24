@@ -1,0 +1,239 @@
+[
+  {
+    "id": "column.public.debug_jobs.fixProposal",
+    "label": "Add column \"fixProposal\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "fixProposal",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"fixProposal\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposal"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"fixProposal\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"fixProposal\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"fixProposal\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"fixProposal\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposal"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"fixProposal\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"fixProposal\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposal",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.fixProposalError",
+    "label": "Add column \"fixProposalError\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "fixProposalError",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"fixProposalError\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalError"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"fixProposalError\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"fixProposalError\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"fixProposalError\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"fixProposalError\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalError"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"fixProposalError\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"fixProposalError\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalError",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.debug_jobs.fixProposalStatus",
+    "label": "Add column \"fixProposalStatus\" to \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "fixProposalStatus",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"fixProposalStatus\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalStatus"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"fixProposalStatus\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"fixProposalStatus\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD COLUMN \"fixProposalStatus\" text DEFAULT 'NOT_STARTED' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"fixProposalStatus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalStatus"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"fixProposalStatus\" on \"debug_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"fixProposalStatus\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalStatus",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"fixProposalStatus\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "debug_jobs",
+          "fixProposalStatus",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.debug_jobs.debug_jobs_fixProposalStatus_check_f146c683",
+    "label": "Add check constraint \"debug_jobs_fixProposalStatus_check_f146c683\" on \"debug_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "debug_jobs_fixProposalStatus_check_f146c683",
+        "table": "debug_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"debug_jobs_fixProposalStatus_check_f146c683\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "debug_jobs_fixProposalStatus_check_f146c683",
+          "public",
+          "\"public\".\"debug_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"debug_jobs_fixProposalStatus_check_f146c683\" on \"debug_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"debug_jobs_fixProposalStatus_check_f146c683\"",
+        "sql": "ALTER TABLE \"public\".\"debug_jobs\" ADD CONSTRAINT \"debug_jobs_fixProposalStatus_check_f146c683\" CHECK (\"fixProposalStatus\" IN ('NOT_STARTED', 'QUEUED', 'IN_PROGRESS', 'COMPLETED', 'FAILED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"debug_jobs_fixProposalStatus_check_f146c683\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "debug_jobs_fixProposalStatus_check_f146c683",
+          "public",
+          "\"public\".\"debug_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

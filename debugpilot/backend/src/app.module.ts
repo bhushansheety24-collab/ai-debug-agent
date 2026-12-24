@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CodeAnalysisApiModule } from './ai/agents/code-analyzer/code-analyzer.module.js';
 import { ErrorAnalysisApiModule } from './ai/agents/error-analyzer/error-analyzer.module.js';
+import { FixApiModule } from './ai/agents/fix/fix.module.js';
 import { RootCauseApiModule } from './ai/agents/root-cause/root-cause.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { DebugJobsModule } from './debug-jobs/debug-jobs.module.js';
@@ -17,6 +18,7 @@ import { RepositoriesModule } from './repositories/repositories.module.js';
     CodeAnalysisApiModule,
     ErrorAnalysisApiModule,
     RootCauseApiModule,
+    FixApiModule,
   ],
   controllers: [HealthController],
 })

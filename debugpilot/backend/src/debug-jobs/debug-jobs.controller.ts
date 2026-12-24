@@ -25,13 +25,18 @@ function toResponse(
   job: DebugJob,
 ): Omit<
   DebugJob,
-  'workspacePath' | 'codeAnalysis' | 'errorAnalysis' | 'rootCauseAnalysis'
+  | 'workspacePath'
+  | 'codeAnalysis'
+  | 'errorAnalysis'
+  | 'rootCauseAnalysis'
+  | 'fixProposal'
 > {
   const {
     workspacePath: _,
     codeAnalysis: __,
     errorAnalysis: ___,
     rootCauseAnalysis: ____,
+    fixProposal: _____,
     ...response
   } = job;
   return response;

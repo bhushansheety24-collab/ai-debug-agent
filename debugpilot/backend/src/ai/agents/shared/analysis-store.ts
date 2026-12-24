@@ -4,7 +4,7 @@ import type { PrismaService } from '../../../prisma/prisma.service.js';
 export type AnalysisStatus = DebugJob['codeAnalysisStatus'];
 /** The column of the result. `<kind>Status` and `<kind>Error` belong to it. */
 export type AnalysisKind =
-  'codeAnalysis' | 'errorAnalysis' | 'rootCauseAnalysis';
+  'codeAnalysis' | 'errorAnalysis' | 'rootCauseAnalysis' | 'fixProposal';
 
 export interface AnalysisState {
   status: AnalysisStatus;

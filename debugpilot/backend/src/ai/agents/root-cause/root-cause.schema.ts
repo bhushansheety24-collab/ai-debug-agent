@@ -2,10 +2,7 @@ import { z } from 'zod';
 import { parseModelJson, toModelJsonSchema } from '../../schemas/model-json.js';
 import type { CodeAnalysis } from '../code-analyzer/code-analysis.schema.js';
 import type { RelevantFile } from '../code-analyzer/relevant-files.service.js';
-import {
-  groundLocation,
-  type CodeLocation,
-} from '../shared/ground-location.js';
+import { groundLocation, type CodeLocation } from '../shared/code-location.js';
 
 const locationSchema = z.strictObject({
   filePath: z.string().min(1).max(1_000).describe('Path exactly as in files'),

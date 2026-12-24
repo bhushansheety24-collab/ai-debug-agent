@@ -1,10 +1,10 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 7, Root Cause agent.**
+Autonomous AI debugging agent. **Current status: Phase 8, Fix agent.**
 A background worker checks out the exact commit of each debugging job. On
-request, one AI agent explains the job's error, another looks for the code behind
-it, and a third combines both into one diagnosis. Nothing is fixed yet. There is
-no authentication, so do not expose the API publicly.
+request, AI agents explain the job's error, look for the code behind it, combine
+both into one diagnosis, and propose a fix as a diff. Nothing applies or tests the
+fix yet. There is no authentication, so do not expose the API publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -190,6 +190,8 @@ All paths start with `/api/v1`.
 | `GET /debug/jobs/:id/code-analysis`        | Get its status and findings                      |
 | `POST /debug/jobs/:id/root-cause-analysis` | Start the Root Cause agent                       |
 | `GET /debug/jobs/:id/root-cause-analysis`  | Get its status and diagnosis                     |
+| `POST /debug/jobs/:id/fix-proposal`        | Start the Fix agent                              |
+| `GET /debug/jobs/:id/fix-proposal`         | Get its status and proposed change               |
 | `POST /ai/analyze`                         | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
@@ -367,6 +369,40 @@ works like the other two. `analysis` in the response of the `GET` endpoint:
 
 The diagnosis is not updated when another analysis is repeated. Repeat it too.
 
+### Fix proposal
+
+`POST /debug/jobs/:id/fix-proposal` needs a completed root cause analysis that
+found a root cause, and responds `409` otherwise. It works like the other agents.
+`analysis` in the response of the `GET` endpoint:
+
+```json
+{
+  "summary": "Converts the ID from the URL to a number before comparing it.",
+  "confidence": 0.9,
+  "risk": "LOW",
+  "edits": [
+    {
+      "filePath": "src/db/users.js",
+      "startLine": 8,
+      "oldText": "  return users.find((user) => user.id === id);",
+      "newText": "  return users.find((user) => user.id === Number(id));"
+    }
+  ],
+  "diff": "--- a/src/db/users.js\n+++ b/src/db/users.js\n@@ -5,7 +5,7 @@\n...",
+  "sideEffects": ["IDs that are not numbers no longer match any user."],
+  "verificationSteps": ["Request /users/7."]
+}
+```
+
+- `diff` is a unified diff of all edits. Review it before you use it: it has not
+  been run or tested. `git apply` accepts it, unless it shows a masked secret as
+  `[REDACTED]`.
+- `edits` is empty and `diff` is `""` if no code change helps, for example because
+  the configuration is wrong. `summary` then says what to do.
+- `risk` is the model's estimate that the change breaks something else.
+
+The proposal is not updated when another analysis is repeated. Repeat it too.
+
 ### AI analysis
 
 `POST /ai/analyze` takes an error message (up to 20,000 characters) and
@@ -514,6 +550,21 @@ collectEvidence -> diagnose -> validateDiagnosis -> END`.
 3. **Validate.** The answer must match the schema. Locations in files the model
    was not shown and findings that do not exist are dropped.
 
+## How the Fix agent works
+
+The agent is in `src/ai/agents/fix`, a LangGraph graph: `START -> readCode ->
+proposeFix -> validateFix -> END`. It only stores a proposal. No file in the
+workspace or on GitHub is changed.
+
+1. **Read code.** The files of the diagnosis and those that the Code Analyzer used
+   are read from the workspace, with the same limits and protection of secrets.
+2. **Propose.** The model names the exact lines to replace and their replacement.
+   It cannot create, rename or delete files.
+3. **Validate.** Code, not the model, builds the diff. The whole answer is refused
+   if one edit is of a file the model was not shown, replaces lines that do not
+   exist, overlaps another, changes a line with a masked secret or adds invisible
+   characters.
+
 ## Submit a debugging job
 
 With the API and worker running, register a repository:
@@ -547,6 +598,10 @@ curl http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis   # repeat u
 # When both are COMPLETED:
 curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis
 curl http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis   # repeat until COMPLETED
+
+# If it found a root cause:
+curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal
+curl http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal   # repeat until COMPLETED
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start

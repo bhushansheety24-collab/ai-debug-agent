@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempWorkspace } from '../../../../test/temp-workspace.js';
-import { createDiff } from './patch.js';
+import { applyEdits, createDiff } from './patch.js';
 
 const edit = (startLine: number, oldText: string, newText: string) => ({
   filePath: 'a.js',
@@ -97,16 +97,18 @@ describe('createDiff', () => {
       const length = 1 + random(lines.length - start);
       const added = words(1 + random(6));
       const content = lines.join('\n') + end;
-      const diff = createDiff('a.js', content, [
+      const edits = [
         edit(
           start + 1,
           lines.slice(start, start + length).join('\n'),
           added.join('\n'),
         ),
-      ]);
+      ];
+      const diff = createDiff('a.js', content, edits);
       const expected =
         lines.toSpliced(start, length, ...added).join('\n') + end;
       expect(diff ? apply(content, diff) : content).toBe(expected);
+      expect(applyEdits(content, edits)).toBe(expected);
     }
   });
 
@@ -145,6 +147,19 @@ describe('createDiff', () => {
       edit(2, 'b', 'c'),
     ]);
     expect(diff).toContain(" password = '[REDACTED]'\n-b\n+c\n");
+  });
+
+  it('keeps secrets in the file, also between edited lines', () => {
+    const content = "a\r\npassword = 'hunter2'\r\nb\r\nend";
+    expect(
+      applyEdits(content, [
+        edit(
+          1,
+          "a\npassword = '[REDACTED]'\nb",
+          "x\npassword = '[REDACTED]'\ny",
+        ),
+      ]),
+    ).toBe("x\r\npassword = 'hunter2'\r\ny\r\nend");
   });
 
   it('is empty if nothing changes', () => {

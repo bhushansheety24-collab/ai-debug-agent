@@ -30,6 +30,7 @@ function toResponse(
   | 'errorAnalysis'
   | 'rootCauseAnalysis'
   | 'fixProposal'
+  | 'testRun'
 > {
   const {
     workspacePath: _,
@@ -37,6 +38,7 @@ function toResponse(
     errorAnalysis: ___,
     rootCauseAnalysis: ____,
     fixProposal: _____,
+    testRun: ______,
     ...response
   } = job;
   return response;

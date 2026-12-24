@@ -41,8 +41,27 @@ export function createDiff(
   if (DECEPTIVE.test(filePath) || /[\t\r\n]/.test(filePath)) {
     throw invalidResponse('unsupported file name');
   }
+  const diff = compareFile(content, edits);
+  return diff.every(({ sign }) => sign === ' ') ? '' : format(filePath, diff);
+}
+
+/** Returns the content with the edits. Secrets in it stay as they are. */
+export function applyEdits(content: string, edits: Edit[]): string {
+  const lines = splitContent(content);
+  let index = 0;
+  return compareFile(content, edits)
+    .map(({ sign, text }) => {
+      if (sign === '+') return text;
+      const line = lines[index++]!;
+      return sign === '-' ? '' : line;
+    })
+    .join('');
+}
+
+/** Returns all lines of a file, with secrets masked. */
+function compareFile(content: string, edits: Edit[]): DiffLine[] {
   // Compares with what the model was shown.
-  const lines = redactSecrets(content).match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const lines = splitContent(redactSecrets(content));
   const replacements = edits
     .map((edit) => locate(edit, lines))
     .sort((a, b) => a.start - b.start);
@@ -64,7 +83,12 @@ export function createDiff(
   if (changes.some(({ sign, text }) => sign === '+' && DECEPTIVE.test(text))) {
     throw invalidResponse('an edit adds invisible characters');
   }
-  return changes.length === 0 ? '' : format(filePath, diff);
+  return diff;
+}
+
+/** Splits after each line break. */
+function splitContent(content: string): string[] {
+  return content.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 }
 
 function locate(edit: Edit, lines: string[]): Replacement {

@@ -3,6 +3,7 @@ import { CodeAnalysisApiModule } from './ai/agents/code-analyzer/code-analyzer.m
 import { ErrorAnalysisApiModule } from './ai/agents/error-analyzer/error-analyzer.module.js';
 import { FixApiModule } from './ai/agents/fix/fix.module.js';
 import { RootCauseApiModule } from './ai/agents/root-cause/root-cause.module.js';
+import { TestRunApiModule } from './ai/agents/test-run/test-run.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { DebugJobsModule } from './debug-jobs/debug-jobs.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -19,6 +20,7 @@ import { RepositoriesModule } from './repositories/repositories.module.js';
     ErrorAnalysisApiModule,
     RootCauseApiModule,
     FixApiModule,
+    TestRunApiModule,
   ],
   controllers: [HealthController],
 })

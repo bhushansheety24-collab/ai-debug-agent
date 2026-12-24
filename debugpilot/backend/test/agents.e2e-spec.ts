@@ -11,6 +11,7 @@ import type { App } from 'supertest/types.js';
 import { CODE_ANALYSIS_QUEUE } from '../src/ai/agents/code-analyzer/code-analysis.queue.js';
 import { ERROR_ANALYSIS_QUEUE } from '../src/ai/agents/error-analyzer/error-analysis.queue.js';
 import { FIX_QUEUE } from '../src/ai/agents/fix/fix.queue.js';
+import { TEST_RUN_QUEUE } from '../src/ai/agents/test-run/test-run.queue.js';
 import { ROOT_CAUSE_QUEUE } from '../src/ai/agents/root-cause/root-cause.queue.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -95,6 +96,7 @@ describe('Agents (e2e)', () => {
       ERROR_ANALYSIS_QUEUE,
       ROOT_CAUSE_QUEUE,
       FIX_QUEUE,
+      TEST_RUN_QUEUE,
     ].map((name) => new Queue(name, { connection: redis }));
     for (const queue of queues) await queue.obliterate({ force: true });
 
@@ -282,6 +284,8 @@ describe('Agents (e2e)', () => {
     );
     const fixUrl = `${JOBS_URL}/${id}/fix-proposal`;
     await http().post(fixUrl).expect(409);
+    const testUrl = `${JOBS_URL}/${id}/test-run`;
+    await http().post(testUrl).expect(409);
 
     const location = { filePath: 'src/user.js', lineNumber: 2 };
     const finding = {
@@ -370,5 +374,19 @@ describe('Agents (e2e)', () => {
     const { body: fixed } = await http().get(`${JOBS_URL}/${id}`);
     expect(fixed.fixProposalStatus).toBe('COMPLETED');
     expect(fixed).not.toHaveProperty('fixProposal');
+
+    // sandbox.e2e-spec.ts covers projects with tests, which need Docker.
+    await http().post(testUrl).expect(202);
+    await vi.waitFor(
+      async () =>
+        expect((await http().get(testUrl)).body).toEqual({
+          debugJobId: id,
+          analysisStatus: 'FAILED',
+          error:
+            'The project has no tests to run: its package.json has no test script',
+          analysis: null,
+        }),
+      { timeout: 5_000, interval: 50 },
+    );
   });
 });

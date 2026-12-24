@@ -108,6 +108,9 @@ model DebugJob {
   fixProposal         Json(storage: jsonb)?
   fixProposalStatus   AnalysisStatus    @default(NotStarted)
   fixProposalError    String?
+  testRun             Json(storage: jsonb)?
+  testRunStatus       AnalysisStatus    @default(NotStarted)
+  testRunError        String?
   status             DebugJobStatus        @default(Pending)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @default(now()) @onCreate(now()) @onUpdate(now())

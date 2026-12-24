@@ -1,10 +1,12 @@
 # DebugPilot
 
-Autonomous AI debugging agent. **Current status: Phase 8, Fix agent.**
+Autonomous AI debugging agent. **Current status: Phase 9, Docker sandbox and Test agent.**
 A background worker checks out the exact commit of each debugging job. On
 request, AI agents explain the job's error, look for the code behind it, combine
-both into one diagnosis, and propose a fix as a diff. Nothing applies or tests the
-fix yet. There is no authentication, so do not expose the API publicly.
+both into one diagnosis, and propose a fix as a diff. The project's own tests can
+then be run with and without the fix in an isolated container. Nothing applies the
+fix to the repository yet. There is no authentication, so do not expose the API
+publicly.
 
 | Part       | Stack                                 |
 | ---------- | ------------------------------------- |
@@ -21,6 +23,7 @@ fix yet. There is no authentication, so do not expose the API publicly.
 - PostgreSQL 15+
 - Redis 6.2+
 - Git 2.36+ on the machine that runs the worker
+- Docker on the machine of the worker, only for testing fixes
 
 ## Setup
 
@@ -115,6 +118,10 @@ Set in `backend/.env`, which is git-ignored. The frontend needs none.
 | `MAX_REPOSITORY_MB`          | `500`                       | Limit for the download, and for the files of the commit             |
 | `MAX_REPOSITORY_FILES`       | `50000`                     | Limit for the number of files                                       |
 | `MAX_SCAN_FILE_KB`           | `1024`                      | Larger files are not read by the scanner                            |
+| `SANDBOX_MEMORY_MB`          | `2048`                      | Memory of a sandbox; half of it can hold files                      |
+| `SANDBOX_TIMEOUT_SECONDS`    | `300`                       | Limit for the installation and for each run of the tests            |
+| `SANDBOX_NODE_IMAGE`         | `node:22-slim`              | Docker image for Node.js projects                                   |
+| `SANDBOX_PYTHON_IMAGE`       | `python:3.12-slim`          | Docker image for Python projects                                    |
 | `TEST_REDIS_URL`             | `redis://localhost:6379/15` | Redis for `test:e2e`. Its `debug-jobs` queue is erased by the tests |
 
 Behind an HTTP proxy, set `HTTPS_PROXY` and also `NODE_USE_ENV_PROXY=1`, which
@@ -192,6 +199,8 @@ All paths start with `/api/v1`.
 | `GET /debug/jobs/:id/root-cause-analysis`  | Get its status and diagnosis                     |
 | `POST /debug/jobs/:id/fix-proposal`        | Start the Fix agent                              |
 | `GET /debug/jobs/:id/fix-proposal`         | Get its status and proposed change               |
+| `POST /debug/jobs/:id/test-run`            | Test the proposed fix in a sandbox               |
+| `GET /debug/jobs/:id/test-run`             | Get the status and result of the tests           |
 | `POST /ai/analyze`                         | Analyse an error with AI                         |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
@@ -403,6 +412,48 @@ found a root cause, and responds `409` otherwise. It works like the other agents
 
 The proposal is not updated when another analysis is repeated. Repeat it too.
 
+### Test run
+
+`POST /debug/jobs/:id/test-run` needs a completed fix proposal that changes code,
+and responds `409` otherwise. It works like the agents, but uses no AI. `analysis`
+in the response of the `GET` endpoint:
+
+```json
+{
+  "verdict": "FIXED",
+  "runtime": "Node.js",
+  "directory": ".",
+  "command": "npm test",
+  "before": {
+    "passed": false,
+    "exitCode": 1,
+    "timedOut": false,
+    "durationMs": 1195,
+    "output": "..."
+  },
+  "after": {
+    "passed": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "durationMs": 1258,
+    "output": "..."
+  }
+}
+```
+
+| `verdict`       | Without the fix | With the fix | Meaning                                                              |
+| --------------- | --------------- | ------------ | -------------------------------------------------------------------- |
+| `FIXED`         | fail            | pass         | The fix works, as far as the tests show                              |
+| `NO_REGRESSION` | pass            | pass         | The tests do not cover the error, so they do not prove the fix       |
+| `STILL_FAILING` | fail            | fail         | Compare both outputs; the tests may need something the sandbox lacks |
+| `REGRESSION`    | pass            | fail         | The fix breaks something                                             |
+
+`output` is the last part of what the tests printed, with secrets masked. The run
+is `FAILED`, and `error` says why, if the project has no tests, its dependencies
+cannot be installed or Docker is not available.
+
+The result is not updated when the fix proposal is repeated. Repeat it too.
+
 ### AI analysis
 
 `POST /ai/analyze` takes an error message (up to 20,000 characters) and
@@ -565,6 +616,38 @@ workspace or on GitHub is changed.
    exist, overlaps another, changes a line with a masked secret or adds invisible
    characters.
 
+## How the Test agent works
+
+The agent is in `src/ai/agents/test-run`, the sandbox in `src/sandbox`. This is the
+only place where code of a repository runs, and it runs only inside a container.
+
+1. **Plan.** The project of the changed files is looked up. Node.js projects need a
+   `test` script in `package.json` and are installed with npm, from
+   `package-lock.json` if there is one. Python projects are tested with pytest, which
+   also runs unittest tests, and installed from `requirements*.txt`.
+2. **Install.** A container gets a copy of the project, without files that may hold
+   secrets, such as `.env`. It has network access for now, so only the package
+   manager runs: npm without install scripts, and pip with ready-made packages from
+   PyPI only. Requirements that are paths, URLs or options are refused.
+3. **Test.** The network is removed for good. The tests run, the fix is written into
+   the container, and the tests run again.
+
+The container shares no files or settings with the worker's machine. The code runs
+as an ordinary user without any special rights, on a read-only system, with limits
+on memory, processors, processes, disk space and time. The container is deleted
+afterwards.
+
+What this means in practice:
+
+- Tests that need the internet, a database or the files left out will fail.
+- Packages that must be compiled or need an install script may not work.
+- Containers share the kernel of the machine. For hostile repositories, run the
+  worker on a machine of its own.
+- The user of the worker must be allowed to use Docker, which amounts to
+  administrator rights on that machine. The API does not need it.
+- The first run downloads the image. Behind a proxy with its own certificate, set
+  `SANDBOX_NODE_IMAGE` and `SANDBOX_PYTHON_IMAGE` to images that contain it.
+
 ## Submit a debugging job
 
 With the API and worker running, register a repository:
@@ -602,6 +685,10 @@ curl http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis   # re
 # If it found a root cause:
 curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal
 curl http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal   # repeat until COMPLETED
+
+# If it proposes a change, and Docker runs on the worker's machine:
+curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/test-run
+curl http://localhost:3000/api/v1/debug/jobs/<job id>/test-run   # repeat until COMPLETED
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start
@@ -609,10 +696,10 @@ Redis again.
 
 ## Checks
 
-| Command             | Backend | Frontend | Notes                               |
-| ------------------- | ------- | -------- | ----------------------------------- |
-| `npm run typecheck` | Yes     | Yes      |                                     |
-| `npm run lint`      | Yes     | Yes      |                                     |
-| `npm run build`     | Yes     | Yes      |                                     |
-| `npm test`          | Yes     | No       | Unit tests; need Git, no services   |
-| `npm run test:e2e`  | Yes     | No       | Needs Redis and a migrated database |
+| Command             | Backend | Frontend | Notes                                                                             |
+| ------------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `npm run typecheck` | Yes     | Yes      |                                                                                   |
+| `npm run lint`      | Yes     | Yes      |                                                                                   |
+| `npm run build`     | Yes     | Yes      |                                                                                   |
+| `npm test`          | Yes     | No       | Unit tests; need Git, no services                                                 |
+| `npm run test:e2e`  | Yes     | No       | Needs Redis and a migrated database; the sandbox tests are skipped without Docker |

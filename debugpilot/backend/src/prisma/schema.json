@@ -342,6 +342,33 @@
                   "plane": "domain"
                 }
               },
+              "testRun": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "testRunError": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "testRunStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "AnalysisStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -459,6 +486,15 @@
                 },
                 "status": {
                   "column": "status"
+                },
+                "testRun": {
+                  "column": "testRun"
+                },
+                "testRunError": {
+                  "column": "testRunError"
+                },
+                "testRunStatus": {
+                  "column": "testRunStatus"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -739,6 +775,11 @@
                   "expression": "\"status\" IN ('PENDING', 'QUEUED', 'ANALYZING', 'FIXING', 'TESTING', 'VERIFYING', 'AWAITING_APPROVAL', 'APPROVED', 'REJECTED', 'APPLYING', 'PR_CREATED', 'FAILED', 'CANCELLED', 'COMPLETED')",
                   "name": "debug_jobs_status_check_e662dfe9",
                   "prefix": "debug_jobs_status_check"
+                },
+                {
+                  "expression": "\"testRunStatus\" IN ('NOT_STARTED', 'QUEUED', 'IN_PROGRESS', 'COMPLETED', 'FAILED')",
+                  "name": "debug_jobs_testRunStatus_check_9aff1faa",
+                  "prefix": "debug_jobs_testRunStatus_check"
                 }
               ],
               "columns": {
@@ -915,6 +956,31 @@
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "DebugJobStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "testRun": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "testRunError": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "testRunStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "NOT_STARTED"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AnalysisStatus",
                     "namespaceId": "public",
                     "plane": "storage"
                   }
@@ -1218,7 +1284,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b608997649dcf64f2f53cad7d2d98dd6b6bb45d4c3c43730d9b59eb1c15e2693"
+    "storageHash": "346ab38e9060fa7f87c2780ec8530d3abd05e3f00b123752dd921fec22575c8c"
   },
   "execution": {
     "executionHash": "333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac",

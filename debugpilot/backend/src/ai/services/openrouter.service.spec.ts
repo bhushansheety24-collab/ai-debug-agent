@@ -96,10 +96,16 @@ describe('OpenRouterService', () => {
 
   it('retries when rate limited or overloaded, then succeeds', async () => {
     respond(error(429), 429, { 'Retry-After': '0' });
-    respond('<html>', 503, { 'Retry-After': '0' });
+    respond(error(402), 402, { 'Retry-After': '0' });
     respond(answer('hello'));
     await expect(complete()).resolves.toBe('hello');
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries an overload reported without JSON', async () => {
+    respond('<html>', 503, { 'Retry-After': '0' });
+    respond(answer('hello'));
+    await expect(complete()).resolves.toBe('hello');
   });
 
   it('gives up after three rate-limited attempts', async () => {
@@ -122,6 +128,11 @@ describe('OpenRouterService', () => {
   it('recognises errors sent with status 200', async () => {
     respond(error(401));
     await expect(complete()).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
+    respond({ choices: [{ ...error(400), message: { content: 'partial' } }] });
+    await expect(complete()).rejects.toMatchObject({
+      reason: 'UNAVAILABLE',
+      detail: 'status 400: why',
+    });
     respond(answer('partial', 'error'));
     await expect(complete()).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
   });

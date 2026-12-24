@@ -24,10 +24,11 @@ const errorSchema = z.object({
   message: z.string().catch('no message'),
 });
 const responseSchema = z.object({
-  error: errorSchema.optional(),
+  error: errorSchema.nullish(),
   choices: z
     .array(
       z.object({
+        error: errorSchema.nullish(),
         finish_reason: z.string().nullish(),
         message: z.object({ content: z.string().nullish() }).optional(),
       }),
@@ -72,7 +73,7 @@ export class OpenRouterService {
             ? 1_000 * 2 ** (attempt - 1)
             : error.retryAfter * 1_000;
         if (
-          !RETRYABLE_STATUSES.has(status) ||
+          !isRetryable(status, error.retryAfter) ||
           attempt === MAX_ATTEMPTS ||
           Date.now() + delayMs >= deadline
         ) {
@@ -129,10 +130,13 @@ export class OpenRouterService {
     const parsed = responseSchema.safeParse(parseJson(text));
     const body = parsed.success ? parsed.data : undefined;
 
-    // OpenRouter can also report an upstream failure with status 200.
-    if (!response.ok || body?.error) {
-      const status = response.ok ? (body?.error?.code ?? 502) : response.status;
-      const message = clean(body?.error?.message ?? 'no message', apiKey);
+    const choice = body?.choices?.[0];
+    // OpenRouter also reports failures of the model with status 200, at the top
+    // level or next to a partial answer.
+    const failure = body?.error ?? choice?.error;
+    if (!response.ok || failure) {
+      const status = response.ok ? (failure?.code ?? 502) : response.status;
+      const message = clean(failure?.message ?? 'no message', apiKey);
       return {
         status,
         error: toAiError(
@@ -143,7 +147,6 @@ export class OpenRouterService {
       };
     }
 
-    const choice = body?.choices?.[0];
     const content = choice?.message?.content;
     if (choice?.finish_reason === 'error') {
       throw new AiError('UNAVAILABLE', 'The AI service is unavailable', {
@@ -173,6 +176,15 @@ export class OpenRouterService {
     }
     return { content };
   }
+}
+
+function isRetryable(status: number, retryAfter?: number): boolean {
+  // A 402 with Retry-After means that running requests fill the spending
+  // budget for a moment. Without it, credit is missing.
+  return (
+    RETRYABLE_STATUSES.has(status) ||
+    (status === 402 && retryAfter !== undefined)
+  );
 }
 
 function toAiError(

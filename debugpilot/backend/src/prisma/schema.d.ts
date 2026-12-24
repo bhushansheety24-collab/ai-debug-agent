@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'36e448b6257b116978200b4686cf101ea2142cb2bc02216f16907d03b5a4a58a'>;
+  StorageHashBase<'49a2f00321cf28e92d466ce24c99fd43cccc93169e81dad282ddde8a12606d09'>;
 export type ExecutionHash =
   ExecutionHashBase<'333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac'>;
 export type ProfileHash =
@@ -295,8 +295,36 @@ type FieldTypeOverrides = {
     readonly models: {
       readonly DebugJob: {
         readonly status: {
-          readonly output: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
-          readonly input: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+          readonly output:
+            | 'PENDING'
+            | 'QUEUED'
+            | 'ANALYZING'
+            | 'FIXING'
+            | 'TESTING'
+            | 'VERIFYING'
+            | 'AWAITING_APPROVAL'
+            | 'APPROVED'
+            | 'REJECTED'
+            | 'APPLYING'
+            | 'PR_CREATED'
+            | 'FAILED'
+            | 'CANCELLED'
+            | 'COMPLETED';
+          readonly input:
+            | 'PENDING'
+            | 'QUEUED'
+            | 'ANALYZING'
+            | 'FIXING'
+            | 'TESTING'
+            | 'VERIFYING'
+            | 'AWAITING_APPROVAL'
+            | 'APPROVED'
+            | 'REJECTED'
+            | 'APPLYING'
+            | 'PR_CREATED'
+            | 'FAILED'
+            | 'CANCELLED'
+            | 'COMPLETED';
         };
       };
     };
@@ -322,8 +350,36 @@ type ColumnTypeOverrides = {
   readonly public: {
     readonly debug_jobs: {
       readonly status: {
-        readonly output: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
-        readonly input: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+        readonly output:
+          | 'PENDING'
+          | 'QUEUED'
+          | 'ANALYZING'
+          | 'FIXING'
+          | 'TESTING'
+          | 'VERIFYING'
+          | 'AWAITING_APPROVAL'
+          | 'APPROVED'
+          | 'REJECTED'
+          | 'APPLYING'
+          | 'PR_CREATED'
+          | 'FAILED'
+          | 'CANCELLED'
+          | 'COMPLETED';
+        readonly input:
+          | 'PENDING'
+          | 'QUEUED'
+          | 'ANALYZING'
+          | 'FIXING'
+          | 'TESTING'
+          | 'VERIFYING'
+          | 'AWAITING_APPROVAL'
+          | 'APPROVED'
+          | 'REJECTED'
+          | 'APPLYING'
+          | 'PR_CREATED'
+          | 'FAILED'
+          | 'CANCELLED'
+          | 'COMPLETED';
       };
     };
   };
@@ -345,6 +401,7 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type public_DebugJob = {
+    commitSha: FieldOutputTypes['public']['DebugJob']['commitSha'];
     createdAt: FieldOutputTypes['public']['DebugJob']['createdAt'];
     errorMessage: FieldOutputTypes['public']['DebugJob']['errorMessage'];
     id: FieldOutputTypes['public']['DebugJob']['id'];
@@ -403,6 +460,12 @@ type ContractBase = Omit<
           readonly table: {
             readonly debug_jobs: {
               columns: {
+                readonly commitSha: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -462,6 +525,13 @@ type ContractBase = Omit<
                   readonly prefix: 'debug_jobs_status_idx';
                   readonly columns: readonly ['status'];
                   readonly unique: false;
+                },
+                {
+                  readonly name: 'debug_jobs_unfinished_key_11168ad8';
+                  readonly prefix: 'debug_jobs_unfinished_key';
+                  readonly expression: '"repositoryId", "commitSha", md5("errorMessage")';
+                  readonly where: "status NOT IN ('COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'PR_CREATED')";
+                  readonly unique: true;
                 },
               ];
               foreignKeys: readonly [
@@ -583,7 +653,22 @@ type ContractBase = Omit<
           readonly valueSet: {
             readonly DebugJobStatus: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['PENDING', 'RUNNING', 'COMPLETED', 'FAILED'];
+              readonly values: readonly [
+                'PENDING',
+                'QUEUED',
+                'ANALYZING',
+                'FIXING',
+                'TESTING',
+                'VERIFYING',
+                'AWAITING_APPROVAL',
+                'APPROVED',
+                'REJECTED',
+                'APPLYING',
+                'PR_CREATED',
+                'FAILED',
+                'CANCELLED',
+                'COMPLETED',
+              ];
             };
           };
         };
@@ -609,6 +694,10 @@ type ContractBase = Omit<
         readonly models: {
           readonly DebugJob: {
             readonly fields: {
+              readonly commitSha: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -660,6 +749,7 @@ type ContractBase = Omit<
               readonly table: 'debug_jobs';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly commitSha: { readonly column: 'commitSha' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly errorMessage: { readonly column: 'errorMessage' };
                 readonly id: { readonly column: 'id' };
@@ -788,18 +878,38 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'Pending'; readonly value: 'PENDING' },
-              { readonly name: 'Running'; readonly value: 'RUNNING' },
-              { readonly name: 'Completed'; readonly value: 'COMPLETED' },
+              { readonly name: 'Queued'; readonly value: 'QUEUED' },
+              { readonly name: 'Analyzing'; readonly value: 'ANALYZING' },
+              { readonly name: 'Fixing'; readonly value: 'FIXING' },
+              { readonly name: 'Testing'; readonly value: 'TESTING' },
+              { readonly name: 'Verifying'; readonly value: 'VERIFYING' },
+              { readonly name: 'AwaitingApproval'; readonly value: 'AWAITING_APPROVAL' },
+              { readonly name: 'Approved'; readonly value: 'APPROVED' },
+              { readonly name: 'Rejected'; readonly value: 'REJECTED' },
+              { readonly name: 'Applying'; readonly value: 'APPLYING' },
+              { readonly name: 'PrCreated'; readonly value: 'PR_CREATED' },
               { readonly name: 'Failed'; readonly value: 'FAILED' },
+              { readonly name: 'Cancelled'; readonly value: 'CANCELLED' },
+              { readonly name: 'Completed'; readonly value: 'COMPLETED' },
             ];
           };
         };
         readonly enumMemberTypes?: {
           readonly DebugJobStatus: readonly [
             { readonly name: 'Pending'; readonly value: 'PENDING' },
-            { readonly name: 'Running'; readonly value: 'RUNNING' },
-            { readonly name: 'Completed'; readonly value: 'COMPLETED' },
+            { readonly name: 'Queued'; readonly value: 'QUEUED' },
+            { readonly name: 'Analyzing'; readonly value: 'ANALYZING' },
+            { readonly name: 'Fixing'; readonly value: 'FIXING' },
+            { readonly name: 'Testing'; readonly value: 'TESTING' },
+            { readonly name: 'Verifying'; readonly value: 'VERIFYING' },
+            { readonly name: 'AwaitingApproval'; readonly value: 'AWAITING_APPROVAL' },
+            { readonly name: 'Approved'; readonly value: 'APPROVED' },
+            { readonly name: 'Rejected'; readonly value: 'REJECTED' },
+            { readonly name: 'Applying'; readonly value: 'APPLYING' },
+            { readonly name: 'PrCreated'; readonly value: 'PR_CREATED' },
             { readonly name: 'Failed'; readonly value: 'FAILED' },
+            { readonly name: 'Cancelled'; readonly value: 'CANCELLED' },
+            { readonly name: 'Completed'; readonly value: 'COMPLETED' },
           ];
         };
       };

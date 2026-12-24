@@ -29,16 +29,56 @@
                 "value": "PENDING"
               },
               {
-                "name": "Running",
-                "value": "RUNNING"
+                "name": "Queued",
+                "value": "QUEUED"
               },
               {
-                "name": "Completed",
-                "value": "COMPLETED"
+                "name": "Analyzing",
+                "value": "ANALYZING"
+              },
+              {
+                "name": "Fixing",
+                "value": "FIXING"
+              },
+              {
+                "name": "Testing",
+                "value": "TESTING"
+              },
+              {
+                "name": "Verifying",
+                "value": "VERIFYING"
+              },
+              {
+                "name": "AwaitingApproval",
+                "value": "AWAITING_APPROVAL"
+              },
+              {
+                "name": "Approved",
+                "value": "APPROVED"
+              },
+              {
+                "name": "Rejected",
+                "value": "REJECTED"
+              },
+              {
+                "name": "Applying",
+                "value": "APPLYING"
+              },
+              {
+                "name": "PrCreated",
+                "value": "PR_CREATED"
               },
               {
                 "name": "Failed",
                 "value": "FAILED"
+              },
+              {
+                "name": "Cancelled",
+                "value": "CANCELLED"
+              },
+              {
+                "name": "Completed",
+                "value": "COMPLETED"
               }
             ]
           }
@@ -46,6 +86,13 @@
         "models": {
           "DebugJob": {
             "fields": {
+              "commitSha": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -121,6 +168,9 @@
             },
             "storage": {
               "fields": {
+                "commitSha": {
+                  "column": "commitSha"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -332,12 +382,17 @@
             "debug_jobs": {
               "checks": [
                 {
-                  "expression": "\"status\" IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED')",
-                  "name": "debug_jobs_status_check_e31902a8",
+                  "expression": "\"status\" IN ('PENDING', 'QUEUED', 'ANALYZING', 'FIXING', 'TESTING', 'VERIFYING', 'AWAITING_APPROVAL', 'APPROVED', 'REJECTED', 'APPLYING', 'PR_CREATED', 'FAILED', 'CANCELLED', 'COMPLETED')",
+                  "name": "debug_jobs_status_check_e662dfe9",
                   "prefix": "debug_jobs_status_check"
                 }
               ],
               "columns": {
+                "commitSha": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -431,6 +486,13 @@
                   "name": "debug_jobs_status_idx_e98638ab",
                   "prefix": "debug_jobs_status_idx",
                   "unique": false
+                },
+                {
+                  "expression": "\"repositoryId\", \"commitSha\", md5(\"errorMessage\")",
+                  "name": "debug_jobs_unfinished_key_11168ad8",
+                  "prefix": "debug_jobs_unfinished_key",
+                  "unique": true,
+                  "where": "status NOT IN ('COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'PR_CREATED')"
                 }
               ],
               "primaryKey": {
@@ -570,9 +632,19 @@
               "kind": "valueSet",
               "values": [
                 "PENDING",
-                "RUNNING",
-                "COMPLETED",
-                "FAILED"
+                "QUEUED",
+                "ANALYZING",
+                "FIXING",
+                "TESTING",
+                "VERIFYING",
+                "AWAITING_APPROVAL",
+                "APPROVED",
+                "REJECTED",
+                "APPLYING",
+                "PR_CREATED",
+                "FAILED",
+                "CANCELLED",
+                "COMPLETED"
               ]
             }
           }
@@ -581,7 +653,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "36e448b6257b116978200b4686cf101ea2142cb2bc02216f16907d03b5a4a58a"
+    "storageHash": "49a2f00321cf28e92d466ce24c99fd43cccc93169e81dad282ddde8a12606d09"
   },
   "execution": {
     "executionHash": "333a76f920c35335bc3fdb69c1e5a3766d0ab3b92a01e2f53c1a1c7fa3c860ac",

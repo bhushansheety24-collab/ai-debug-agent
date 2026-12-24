@@ -1,5 +1,4 @@
 // use prisma-8
-
 capabilities {
   +postgres15
   +postgresDriver
@@ -7,10 +6,21 @@ capabilities {
 
 enum DebugJobStatus {
   @@type("pg/text@1")
-  Pending   = "PENDING"
-  Running   = "RUNNING"
+  Pending = "PENDING"
+  Queued = "QUEUED"
+  Analyzing = "ANALYZING"
+  Fixing = "FIXING"
+  Testing = "TESTING"
+  Verifying = "VERIFYING"
+  AwaitingApproval = "AWAITING_APPROVAL"
+  Approved = "APPROVED"
+  Rejected = "REJECTED"
+  Applying = "APPLYING"
+  PrCreated = "PR_CREATED"
+  Failed = "FAILED"
+  Cancelled = "CANCELLED"
+  // Temporary: end state of the simulated Phase 2 worker.
   Completed = "COMPLETED"
-  Failed    = "FAILED"
 }
 
 model User {
@@ -43,11 +53,16 @@ model DebugJob {
   repositoryId Uuid
   repository   Repository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   errorMessage String
+  // Required by the API; null only for jobs created before Phase 2.
+  commitSha    String?
   status       DebugJobStatus @default(Pending)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @default(now()) @onCreate(now()) @onUpdate(now())
 
   @@index([repositoryId])
   @@index([status])
+  // At most one unfinished job per repository, commit and error. The message is
+  // hashed because long text does not fit in an index entry.
+  @@index(expression: sql`"repositoryId", "commitSha", md5("errorMessage")`, unique: true, where: sql`status NOT IN ('COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'PR_CREATED')`, name: "debug_jobs_unfinished_key")
   @@map("debug_jobs")
 }

@@ -61,13 +61,28 @@ model User {
   password     String
   createdAt    DateTime     @default(now())
   repositories Repository[]
+  sessions     Session[]
+  reviews      FixReview[]
 
   @@map("users")
 }
 
+model Session {
+  id        Uuid     @id @onCreate(uuid(7))
+  userId    Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // SHA-256 of the secret in the user's cookie.
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
 model Repository {
   id            Uuid                  @id @onCreate(uuid(7))
-  // Null until authentication exists and repositories can have an owner.
+  // Unused so far: all users share the repositories.
   userId        Uuid?
   user          User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   repositoryUrl String
@@ -101,6 +116,8 @@ model DebugJob {
   workspaceSizeBytes BigInt(as: number)?
   workspaceFileCount Int?
   repositoryScan     Json(storage: jsonb)?
+  // Whether each completed step starts the next, up to the review.
+  autoRun            Boolean               @default(false)
   // Results of the agents, null unless their status is COMPLETED.
   codeAnalysis       Json(storage: jsonb)?
   codeAnalysisStatus AnalysisStatus    @default(NotStarted)
@@ -142,6 +159,11 @@ model FixReview {
   comment     String?
   // Result of the tests that the person saw; null if there was none.
   testVerdict String?
+  // Null for decisions from before logins existed, or if the user was deleted.
+  userId      Uuid?
+  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  // Kept when the user is deleted.
+  reviewer    String?
   createdAt   DateTime       @default(now())
 
   @@index([debugJobId])

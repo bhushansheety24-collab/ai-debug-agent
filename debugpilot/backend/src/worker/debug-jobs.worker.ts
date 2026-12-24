@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { isNotConnectionError, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { StepObserver } from '../ai/agents/shared/step-observer.js';
 import { RepositoryCheckoutService } from '../checkout/repository-checkout.service.js';
 import type {
   DebugJob,
@@ -29,6 +30,7 @@ export class DebugJobsWorker
   constructor(
     private readonly prisma: PrismaService,
     private readonly checkout: RepositoryCheckoutService,
+    private readonly observer: StepObserver,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -83,6 +85,7 @@ export class DebugJobsWorker
     const duration = `${Date.now() - startedAt}ms`;
     if (completed) {
       this.logger.log(`Job ${debugJobId} completed in ${duration}`);
+      await this.observer.completed(debugJobId);
     } else {
       this.logger.warn(
         `Job ${debugJobId} finished in ${duration}, but its status was changed meanwhile; left as is`,

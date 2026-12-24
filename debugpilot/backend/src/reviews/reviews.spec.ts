@@ -76,6 +76,7 @@ function setup(changes: object = {}, reviews: object[] = []) {
   } as never as PrismaService);
   return { service, DebugJob, create: FixReview.create };
 }
+const user = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 const approval = { fixId, decision: 'APPROVED', testVerdict: 'FIXED' };
 const rejection = { ...approval, decision: 'REJECTED' };
 
@@ -144,17 +145,23 @@ describe('ReviewsService', () => {
 
   it('stores a decision with what the person saw', async () => {
     const { service, create } = setup();
-    await service.create('job-1', {
-      decision: 'APPROVED',
-      fixId,
-      comment: ' Looks good ',
-    });
+    await service.create(
+      'job-1',
+      {
+        decision: 'APPROVED',
+        fixId,
+        comment: ' Looks good ',
+      },
+      user,
+    );
     expect(create).toHaveBeenCalledExactlyOnceWith({
       debugJobId: 'job-1',
       fixId,
       decision: 'APPROVED',
       comment: 'Looks good',
       testVerdict: 'FIXED',
+      userId: 'user-1',
+      reviewer: 'Ada <ada@example.com>',
     });
   });
 
@@ -195,7 +202,7 @@ describe('ReviewsService', () => {
   ])('does not approve %s', async (_name, job, dto, message) => {
     const { service, create } = setup(job);
     await expect(
-      service.create('job-1', { decision: 'APPROVED', fixId, ...dto }),
+      service.create('job-1', { decision: 'APPROVED', fixId, ...dto }, user),
     ).rejects.toMatchObject({
       status: 409,
       message: expect.stringContaining(message),
@@ -207,27 +214,39 @@ describe('ReviewsService', () => {
     const { service, create } = setup({
       testRun: { fixId, verdict: 'NO_REGRESSION' },
     });
-    await service.create('job-1', {
-      decision: 'APPROVED',
-      fixId,
-      acceptUnproven: true,
-    });
+    await service.create(
+      'job-1',
+      {
+        decision: 'APPROVED',
+        fixId,
+        acceptUnproven: true,
+      },
+      user,
+    );
     expect(create).toHaveBeenCalledOnce();
   });
 
   it('rejects an untested fix, and lets a person change their mind', async () => {
     const untested = setup({ testRun: null });
-    await untested.service.create('job-1', { decision: 'REJECTED', fixId });
+    await untested.service.create(
+      'job-1',
+      { decision: 'REJECTED', fixId },
+      user,
+    );
     expect(untested.create).toHaveBeenCalledOnce();
     const approved = setup({}, [approval]);
-    await approved.service.create('job-1', { decision: 'REJECTED', fixId });
+    await approved.service.create(
+      'job-1',
+      { decision: 'REJECTED', fixId },
+      user,
+    );
     expect(approved.create).toHaveBeenCalledOnce();
   });
 
   it('refuses the same decision twice', async () => {
     const { service, create } = setup({}, [approval]);
     await expect(
-      service.create('job-1', { decision: 'APPROVED', fixId }),
+      service.create('job-1', { decision: 'APPROVED', fixId }, user),
     ).rejects.toMatchObject({ status: 409 });
     expect(create).not.toHaveBeenCalled();
   });

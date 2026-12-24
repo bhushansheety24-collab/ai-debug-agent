@@ -6,6 +6,7 @@ import {
 import type { FixProposal } from '../ai/agents/fix/fix.schema.js';
 import type { RootCauseAnalysis } from '../ai/agents/root-cause/root-cause.schema.js';
 import type { TestRun } from '../ai/agents/test-run/test.agent.js';
+import type { PublicUser } from '../auth/auth.service.js';
 import type { DebugJob } from '../debug-jobs/debug-job-status.js';
 import type { DatabaseClient } from '../prisma/db.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -65,6 +66,7 @@ export class ReviewsService {
   async create(
     debugJobId: string,
     { decision, fixId, comment, acceptUnproven }: CreateReviewDto,
+    user: PublicUser,
   ): Promise<ReviewResponse> {
     const review = await this.find(debugJobId);
     if (review.fixId === null) {
@@ -94,6 +96,8 @@ export class ReviewsService {
       decision,
       comment: comment?.trim() || null,
       testVerdict: review.testRun?.verdict ?? null,
+      userId: user.id,
+      reviewer: `${user.name} <${user.email}>`,
     });
     // Read again: if the fix changed meanwhile, the decision does not count.
     return this.find(debugJobId);

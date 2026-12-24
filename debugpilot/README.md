@@ -106,6 +106,7 @@ Set in `backend/.env`, which is git-ignored. The frontend needs none.
 | `DATABASE_URL`               | Required                    | PostgreSQL connection string                                        |
 | `REDIS_URL`                  | `redis://localhost:6379`    | Redis connection string                                             |
 | `PORT`                       | `3000`                      | API port                                                            |
+| `ALLOW_REGISTRATION`         | `false`                     | `true` lets everyone who can reach the API create an account        |
 | `OPENROUTER_API_KEY`         | None                        | OpenRouter key, see below. Required for AI analysis                 |
 | `OPENROUTER_MODEL`           | Free models, see below      | Models in order of preference, separated by commas                  |
 | `OPENROUTER_SWITCH_SECONDS`  | `5`                         | Silence after which the next model is tried                         |
@@ -184,36 +185,72 @@ installation tokens; API calls and Git already take their token from there.
 
 All paths start with `/api/v1`.
 
-| Method and path                            | Purpose                                          |
-| ------------------------------------------ | ------------------------------------------------ |
-| `GET /health`                              | Service status                                   |
-| `POST /repositories`                       | Register a public GitHub repository              |
-| `GET /repositories`                        | List repositories                                |
-| `GET /repositories/:id`                    | Get one repository                               |
-| `GET /repositories/:id/latest-commit`      | Get the latest commit of the default branch      |
-| `DELETE /repositories/:id`                 | Delete a repository and its jobs                 |
-| `POST /debug/jobs`                         | Create and enqueue a job                         |
-| `GET /debug/jobs`                          | List jobs                                        |
-| `GET /debug/jobs/:id`                      | Get one job                                      |
-| `PATCH /debug/jobs/:id/status`             | Set the status, e.g. `{ "status": "CANCELLED" }` |
-| `POST /debug/jobs/:id/error-analysis`      | Start the Error Analyzer                         |
-| `GET /debug/jobs/:id/error-analysis`       | Get its status and assessment                    |
-| `POST /debug/jobs/:id/code-analysis`       | Start the Code Analyzer                          |
-| `GET /debug/jobs/:id/code-analysis`        | Get its status and findings                      |
-| `POST /debug/jobs/:id/root-cause-analysis` | Start the Root Cause agent                       |
-| `GET /debug/jobs/:id/root-cause-analysis`  | Get its status and diagnosis                     |
-| `POST /debug/jobs/:id/fix-proposal`        | Start the Fix agent                              |
-| `GET /debug/jobs/:id/fix-proposal`         | Get its status and proposed change               |
-| `POST /debug/jobs/:id/test-run`            | Test the proposed fix in a sandbox               |
-| `GET /debug/jobs/:id/test-run`             | Get the status and result of the tests           |
-| `GET /debug/jobs/:id/review`               | Get everything needed to decide about the fix    |
-| `POST /debug/jobs/:id/review`              | Approve or reject the fix                        |
-| `POST /debug/jobs/:id/pull-requests`       | Open a GitHub pull request with the approved fix |
-| `GET /debug/jobs/:id/pull-requests`        | List the pull requests of the job                |
-| `POST /ai/analyze`                         | Analyse an error with AI                         |
+| Method and path                            | Purpose                                                 |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `GET /health`                              | Service status                                          |
+| `GET /auth/session`                        | Who is logged in, and whether an account can be created |
+| `POST /auth/register`                      | Create an account and log in                            |
+| `POST /auth/login`                         | Log in                                                  |
+| `POST /auth/logout`                        | Log out                                                 |
+| `POST /repositories`                       | Register a public GitHub repository                     |
+| `GET /repositories`                        | List repositories                                       |
+| `GET /repositories/:id`                    | Get one repository                                      |
+| `GET /repositories/:id/latest-commit`      | Get the latest commit of the default branch             |
+| `DELETE /repositories/:id`                 | Delete a repository and its jobs                        |
+| `POST /debug/jobs`                         | Create and enqueue a job                                |
+| `GET /debug/jobs`                          | List jobs                                               |
+| `GET /debug/jobs/:id`                      | Get one job                                             |
+| `PATCH /debug/jobs/:id/status`             | Set the status, e.g. `{ "status": "CANCELLED" }`        |
+| `POST /debug/jobs/:id/run`                 | Run all remaining steps up to the review                |
+| `POST /debug/jobs/:id/error-analysis`      | Start the Error Analyzer                                |
+| `GET /debug/jobs/:id/error-analysis`       | Get its status and assessment                           |
+| `POST /debug/jobs/:id/code-analysis`       | Start the Code Analyzer                                 |
+| `GET /debug/jobs/:id/code-analysis`        | Get its status and findings                             |
+| `POST /debug/jobs/:id/root-cause-analysis` | Start the Root Cause agent                              |
+| `GET /debug/jobs/:id/root-cause-analysis`  | Get its status and diagnosis                            |
+| `POST /debug/jobs/:id/fix-proposal`        | Start the Fix agent                                     |
+| `GET /debug/jobs/:id/fix-proposal`         | Get its status and proposed change                      |
+| `POST /debug/jobs/:id/test-run`            | Test the proposed fix in a sandbox                      |
+| `GET /debug/jobs/:id/test-run`             | Get the status and result of the tests                  |
+| `GET /debug/jobs/:id/review`               | Get everything needed to decide about the fix           |
+| `POST /debug/jobs/:id/review`              | Approve or reject the fix                               |
+| `POST /debug/jobs/:id/pull-requests`       | Open a GitHub pull request with the approved fix        |
+| `GET /debug/jobs/:id/pull-requests`        | List the pull requests of the job                       |
+| `POST /ai/analyze`                         | Analyse an error with AI                                |
 
 Lists are newest first and take `?limit=` (1-100, default 50) and `?offset=`.
-Invalid input gives `400` and an unknown ID `404`.
+Invalid input gives `400` and an unknown ID `404`. Everything except `/health` and
+`/auth` needs a login and otherwise gives `401`.
+
+### Accounts
+
+`POST /auth/register` takes `name`, `email` and a `password` of at least 10
+characters. The first account can always be created; after that, registration is
+closed unless `ALLOW_REGISTRATION=true`. `POST /auth/login` takes `email` and
+`password`. Both respond with the user and set a session cookie that lasts 14 days.
+`POST /auth/logout` ends the session on the server too.
+
+- All users share all repositories and jobs. There are no roles.
+- Passwords are stored as salted scrypt hashes and sessions as SHA-256 hashes.
+- The cookie cannot be read by scripts and is sent only over HTTPS if the login came
+  over HTTPS. Changes requested by other websites are refused.
+- After 10 failed logins from one client for one address, more are refused for 15
+  minutes. Each API process counts for itself.
+- There is no password reset by e-mail.
+
+### Run all steps
+
+`POST /debug/jobs/:id/run` runs the error and code analysis, then the diagnosis, the
+fix and its tests. Each step starts when the ones before it are done, in the worker.
+It responds `202` with the steps that `started`. With `"autoRun": true` in
+`POST /debug/jobs`, that happens by itself after the checkout.
+
+The run ends before the review: approving and opening a pull request always need a
+person. It also ends if a step fails, if no root cause is found, or if no code change
+is proposed. Calling it again repeats the failed step and goes on from there.
+
+Repeating a single step clears the later results that were based on it. While a later
+step is running, that gives `409`.
 
 ### Repositories
 
@@ -499,7 +536,7 @@ data:
 
 An approval is for one `fixId` and one test verdict. If the fix is proposed again
 with another change, or its tests end differently, the approval no longer counts.
-Approving changes no code. The `status` of the job has nothing to do with it:
+Every decision stores its `reviewer`. Approving changes no code. The `status` of the job has nothing to do with it:
 setting that to `APPROVED` approves nothing.
 
 ### Pull request
@@ -724,51 +761,41 @@ What this means in practice:
 
 ## Submit a debugging job
 
-With the API and worker running, register a repository:
+The web page does all of this for you. To use the API directly, log in first; `-b`
+and `-c` keep the session in a file:
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/repositories \
+curl -c session.txt -X POST http://localhost:3000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"<email>","password":"<password>"}'
+```
+
+Then register a repository:
+
+```bash
+curl -b session.txt -X POST http://localhost:3000/api/v1/repositories \
   -H 'Content-Type: application/json' \
   -d '{"repositoryUrl":"https://github.com/<owner>/<name>"}'
 ```
 
-Then use the returned `id` and any commit SHA of that repository:
+Then use the returned `id` and any commit SHA of that repository. The worker needs
+`OPENROUTER_API_KEY`, and Docker to run the tests:
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/debug/jobs \
+curl -b session.txt -X POST http://localhost:3000/api/v1/debug/jobs \
   -H 'Content-Type: application/json' \
-  -d '{"repositoryId":"<repository id>","errorMessage":"TypeError: x is undefined","commitSha":"<commit sha>"}'
+  -d '{"repositoryId":"<repository id>","errorMessage":"TypeError: x is undefined","commitSha":"<commit sha>","autoRun":true}'
 
-curl http://localhost:3000/api/v1/debug/jobs/<job id>   # COMPLETED, with the scan
-```
-
-Once the job is `COMPLETED`, run the agents. The worker needs `OPENROUTER_API_KEY`
-for them:
-
-```bash
-curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/error-analysis
-curl http://localhost:3000/api/v1/debug/jobs/<job id>/error-analysis  # repeat until COMPLETED
-
-curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis
-curl http://localhost:3000/api/v1/debug/jobs/<job id>/code-analysis   # repeat until COMPLETED
-
-# When both are COMPLETED:
-curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis
-curl http://localhost:3000/api/v1/debug/jobs/<job id>/root-cause-analysis   # repeat until COMPLETED
-
-# If it found a root cause:
-curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal
-curl http://localhost:3000/api/v1/debug/jobs/<job id>/fix-proposal   # repeat until COMPLETED
-
-# If it proposes a change, and Docker runs on the worker's machine:
-curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/test-run
-curl http://localhost:3000/api/v1/debug/jobs/<job id>/test-run   # repeat until COMPLETED
+curl -b session.txt http://localhost:3000/api/v1/debug/jobs/<job id>   # repeat until testRunStatus is COMPLETED
 
 # Read the diagnosis, the diff and the tests, then decide:
-curl http://localhost:3000/api/v1/debug/jobs/<job id>/review
-curl -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/review \
+curl -b session.txt http://localhost:3000/api/v1/debug/jobs/<job id>/review
+curl -b session.txt -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/review \
   -H 'Content-Type: application/json' \
   -d '{"decision":"APPROVED","fixId":"<fixId>"}'
+
+# With a GITHUB_TOKEN that may write to the repository:
+curl -b session.txt -X POST http://localhost:3000/api/v1/debug/jobs/<job id>/pull-requests
 ```
 
 To see an outage handled, stop Redis, post another job (`PENDING`), and start

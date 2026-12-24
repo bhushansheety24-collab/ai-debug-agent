@@ -1,12 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CheckoutModule } from '../../../checkout/checkout.module.js';
+import { AgentQueuesModule } from '../../../pipeline/agent-queues.module.js';
 import { PrismaModule } from '../../../prisma/prisma.module.js';
 import { AiModule } from '../../ai.module.js';
 import { CodeAnalysisController } from './code-analysis.controller.js';
-import {
-  CodeAnalysisQueue,
-  CodeAnalysisWorker,
-} from './code-analysis.queue.js';
+import { CodeAnalysisWorker } from './code-analysis.queue.js';
 import { CodeAnalysisService } from './code-analysis.service.js';
 import { CodeAnalyzerAgent } from './code-analyzer.agent.js';
 import { RelevantFilesService } from './relevant-files.service.js';
@@ -27,8 +25,8 @@ export class CodeAnalyzerModule {}
 
 /** For the API process: requests analyses and returns their results. */
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, AgentQueuesModule],
   controllers: [CodeAnalysisController],
-  providers: [CodeAnalysisService, CodeAnalysisQueue],
+  providers: [CodeAnalysisService],
 })
 export class CodeAnalysisApiModule {}

@@ -6,6 +6,8 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/auth.guard.js';
+import type { PublicUser } from '../auth/auth.service.js';
 import { CreateReviewDto } from './create-review.dto.js';
 import { ReviewsService, type ReviewResponse } from './reviews.service.js';
 
@@ -24,7 +26,8 @@ export class ReviewsController {
   create(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateReviewDto,
+    @CurrentUser() user: PublicUser,
   ): Promise<ReviewResponse> {
-    return this.reviews.create(id, dto);
+    return this.reviews.create(id, dto, user);
   }
 }

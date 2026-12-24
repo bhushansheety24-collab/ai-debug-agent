@@ -32,7 +32,11 @@ describe('DebugJobsService', () => {
       job: queued,
       created: true,
     });
-    expect(DebugJob.create).toHaveBeenCalledWith({ ...dto, commitSha: 'abc1' });
+    expect(DebugJob.create).toHaveBeenCalledWith({
+      ...dto,
+      commitSha: 'abc1',
+      autoRun: false,
+    });
     expect(queue.add).toHaveBeenCalledWith('job-1');
     expect(DebugJob.updateFirst).toHaveBeenCalledWith({ status: 'QUEUED' });
   });

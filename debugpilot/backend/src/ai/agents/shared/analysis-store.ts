@@ -10,6 +10,21 @@ export type AnalysisKind =
   | 'fixProposal'
   | 'testRun';
 
+/** What is based on the result of an analysis, and is outdated with it. */
+const DEPENDENTS: Record<AnalysisKind, AnalysisKind[]> = {
+  errorAnalysis: ['rootCauseAnalysis', 'fixProposal', 'testRun'],
+  codeAnalysis: ['rootCauseAnalysis', 'fixProposal', 'testRun'],
+  rootCauseAnalysis: ['fixProposal', 'testRun'],
+  fixProposal: ['testRun'],
+  testRun: [],
+};
+const NOT_STARTED = {
+  status: 'NOT_STARTED',
+  error: null,
+  result: null,
+} as const;
+const QUEUED = { status: 'QUEUED', error: null, result: null } as const;
+
 export interface AnalysisState {
   status: AnalysisStatus;
   /** Why the analysis failed. Safe to show to API clients. */
@@ -29,17 +44,38 @@ export class AnalysisStore {
     return this.prisma.db.orm.public.DebugJob.where({ id }).first();
   }
 
-  stateOf(job: DebugJob): AnalysisState {
+  stateOf(job: DebugJob, kind = this.kind): AnalysisState {
     return {
-      status: job[`${this.kind}Status`],
-      error: job[`${this.kind}Error`],
-      result: job[this.kind],
+      status: job[`${kind}Status`],
+      error: job[`${kind}Error`],
+      result: job[kind],
     };
   }
 
-  set(id: string, state: AnalysisState): Promise<DebugJob | null> {
-    return this.prisma.db.orm.public.DebugJob.where({ id }).updateFirst(
-      this.columns(state),
+  /** True while an analysis runs that uses the result of this one. */
+  hasBusyDependents(job: DebugJob): boolean {
+    return DEPENDENTS[this.kind].some((kind) =>
+      ['QUEUED', 'IN_PROGRESS'].includes(job[`${kind}Status`]),
+    );
+  }
+
+  /**
+   * Marks the analysis as waiting and clears its result, together with all that is
+   * based on it. Returns null, changing nothing, unless it is in a `from` status.
+   */
+  enqueue(id: string, from: AnalysisStatus[]): Promise<DebugJob | null> {
+    return this.change(id, from, QUEUED, NOT_STARTED);
+  }
+
+  /** Undoes enqueue(). */
+  async restore(job: DebugJob): Promise<void> {
+    const columns: Partial<DebugJob> = {};
+    for (const kind of [this.kind, ...DEPENDENTS[this.kind]]) {
+      const { status, error, result } = this.stateOf(job, kind);
+      Object.assign(columns, columnsOf(kind, { status, error, result }));
+    }
+    await this.prisma.db.orm.public.DebugJob.where({ id: job.id }).updateFirst(
+      columns,
     );
   }
 
@@ -72,17 +108,27 @@ export class AnalysisStore {
     id: string,
     from: AnalysisStatus[],
     state: Partial<AnalysisState>,
+    dependents?: AnalysisState,
   ): Promise<DebugJob | null> {
+    const columns = columnsOf(this.kind, state);
+    if (dependents) {
+      for (const kind of DEPENDENTS[this.kind]) {
+        Object.assign(columns, columnsOf(kind, dependents));
+      }
+    }
     return this.prisma.db.orm.public.DebugJob.where({ id })
       .where((j) => j[`${this.kind}Status`].in(from))
-      .updateFirst(this.columns(state));
+      .updateFirst(columns);
   }
+}
 
-  private columns(state: Partial<AnalysisState>): Partial<DebugJob> {
-    return {
-      ...(state.status && { [`${this.kind}Status`]: state.status }),
-      ...(state.error !== undefined && { [`${this.kind}Error`]: state.error }),
-      ...(state.result !== undefined && { [this.kind]: state.result }),
-    };
-  }
+function columnsOf(
+  kind: AnalysisKind,
+  state: Partial<AnalysisState>,
+): Partial<DebugJob> {
+  return {
+    ...(state.status && { [`${kind}Status`]: state.status }),
+    ...(state.error !== undefined && { [`${kind}Error`]: state.error }),
+    ...(state.result !== undefined && { [kind]: state.result }),
+  };
 }

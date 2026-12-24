@@ -6,7 +6,6 @@ import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
-import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { CODE_ANALYSIS_QUEUE } from '../src/ai/agents/code-analyzer/code-analysis.queue.js';
 import { ERROR_ANALYSIS_QUEUE } from '../src/ai/agents/error-analyzer/error-analysis.queue.js';
@@ -22,6 +21,7 @@ import { DebugJobsService } from '../src/debug-jobs/debug-jobs.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkerModule } from '../src/worker/worker.module.js';
 import { createGitRepository, LocalGitService } from './git-fixture.js';
+import { logIn } from './log-in.js';
 
 const TEST_REDIS_URL =
   process.env['TEST_REDIS_URL'] || 'redis://localhost:6379/15';
@@ -46,7 +46,8 @@ describe('Agents (e2e)', () => {
           `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: 'stop' }] })}\n\n`,
         ),
     );
-  const http = () => request(app.getHttpServer());
+  let login: Awaited<ReturnType<typeof logIn>>;
+  const http = () => login.client;
   const analysisUrl = (id: string) => `${JOBS_URL}/${id}/code-analysis`;
   const waitFor = (id: string, analysisStatus: string) =>
     vi.waitFor(
@@ -114,6 +115,7 @@ describe('Agents (e2e)', () => {
     app = moduleRef.createNestApplication();
     configureApp(app);
     await app.init();
+    login = await logIn(app);
     const workerRef = await Test.createTestingModule({
       imports: [WorkerModule],
     })
@@ -133,6 +135,7 @@ describe('Agents (e2e)', () => {
   });
 
   afterAll(async () => {
+    await login?.remove();
     await app
       ?.get(PrismaService)
       .db.orm.public.Repository.where({ id: repositoryId })
@@ -457,4 +460,102 @@ describe('Agents (e2e)', () => {
     await http().post(pullsUrl).expect(409);
     expect((await http().get(pullsUrl).expect(200)).body).toEqual([]);
   });
+
+  it('runs all steps by itself, and again from where it stopped', async () => {
+    const answers = {
+      possibleCauses: {
+        errorType: 'TypeError',
+        category: 'NULL_REFERENCE',
+        summary: 'Something was undefined.',
+        severity: 'HIGH',
+        confidence: 0.8,
+        originFrame: 0,
+        possibleCauses: [],
+        missingInformation: [],
+      },
+      supportingFindings: {
+        rootCause: 'greet is called without a user.',
+        explanation: 'x',
+        confidence: 0.9,
+        severity: 'HIGH',
+        location: null,
+        causalChain: [],
+        supportingFindings: [],
+        alternativeCauses: [],
+      },
+      verificationSteps: {
+        summary: 'x',
+        confidence: 0.8,
+        risk: 'LOW',
+        edits: [
+          {
+            filePath: 'src/user.js',
+            startLine: 2,
+            oldText: '  return "Hi " + user.name;',
+            newText: '  return "Hi";',
+          },
+        ],
+        sideEffects: [],
+        verificationSteps: [],
+      },
+      findings: { summary: 'x', findings: [] },
+    };
+    // Each request names the fields of the answer that it wants.
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async (_url, init) => {
+      const { response_format: format } = JSON.parse(init!.body as string);
+      const fields = Object.keys(format.json_schema.schema.properties);
+      const [, answer] = Object.entries(answers).find(([field]) =>
+        fields.includes(field),
+      )!;
+      const choice = {
+        delta: { content: JSON.stringify(answer) },
+        finish_reason: 'stop',
+      };
+      return new Response(`data: ${JSON.stringify({ choices: [choice] })}\n\n`);
+    });
+    const { body: job } = await http()
+      .post(JOBS_URL)
+      .send({
+        repositoryId,
+        commitSha,
+        errorMessage: `TypeError: ${randomUUID()}\n    at greet (/app/src/user.js:2:15)`,
+        autoRun: true,
+      })
+      .expect(201);
+    const url = `${JOBS_URL}/${job.id}`;
+    const settled = () =>
+      vi.waitFor(
+        async () => {
+          const { body } = await http().get(url);
+          expect(body).toMatchObject({
+            errorAnalysisStatus: 'COMPLETED',
+            codeAnalysisStatus: 'COMPLETED',
+            rootCauseAnalysisStatus: 'COMPLETED',
+            fixProposalStatus: 'COMPLETED',
+            // The project has no tests.
+            testRunStatus: 'FAILED',
+          });
+        },
+        { timeout: 15_000, interval: 50 },
+      );
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const { body: review } = await http().get(`${url}/review`);
+    expect(review).toMatchObject({ reviewStatus: 'NOT_READY', history: [] });
+
+    // Only the failed step runs again.
+    const { body: again } = await http().post(`${url}/run`).expect(202);
+    expect(again).toEqual({ started: ['testRun'] });
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    // A repeated step clears what was based on it, and the run goes on.
+    await http().post(`${url}/error-analysis`).expect(202);
+    const { body: restarted } = await http().get(url);
+    expect(restarted.testRunStatus).not.toBe('FAILED');
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    await http().post(`${JOBS_URL}/${randomUUID()}/run`).expect(404);
+  }, 40_000);
 });

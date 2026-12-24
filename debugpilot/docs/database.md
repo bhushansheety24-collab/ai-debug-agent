@@ -34,6 +34,8 @@ User 1 ──── * Repository 1 ──── * DebugJob 1 ──┬─ * FixR
   for that exact fix. Deleting a job deletes its reviews.
 - `PullRequest` links a job to the pull requests that were opened for it, at most one
   per fix.
+- `Session` holds the logins of a user, by a hash of the secret in the cookie.
+- `FixReview.reviewer` keeps the name of the reviewer when the user is deleted.
 - `User.email` is unique. `Repository.userId`, `DebugJob.repositoryId` and
   `DebugJob.status` are indexed.
 - `User.password` must only ever store a password hash. Hashing arrives with

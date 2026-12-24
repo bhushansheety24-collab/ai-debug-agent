@@ -17,6 +17,7 @@ import { GitHubClient, GitHubError } from '../src/github/github.client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkerModule } from '../src/worker/worker.module.js';
 import { createGitRepository, LocalGitService } from './git-fixture.js';
+import { logIn } from './log-in.js';
 
 // Requires a migrated PostgreSQL (DATABASE_URL) and a running Redis. Uses its
 // own Redis database so that a development worker never sees these jobs.
@@ -36,6 +37,7 @@ async function startApi(redisUrl: string): Promise<INestApplication<App>> {
 
 describe('Debug jobs (e2e)', () => {
   let app: INestApplication<App>;
+  let login: Awaited<ReturnType<typeof logIn>>;
   let redis: Redis;
   let queue: Queue;
   let userId: string;
@@ -47,9 +49,12 @@ describe('Debug jobs (e2e)', () => {
     commitSha: 'abc123',
   });
   const post = (body: object, target = app) =>
-    request(target.getHttpServer()).post(JOBS_URL).send(body);
+    request(target.getHttpServer())
+      .post(JOBS_URL)
+      .set('Cookie', login.cookie)
+      .send(body);
   const statusOf = async (id: string): Promise<string> =>
-    (await request(app.getHttpServer()).get(`${JOBS_URL}/${id}`)).body.status;
+    (await login.client.get(`${JOBS_URL}/${id}`)).body.status;
 
   beforeAll(async () => {
     // Would enqueue jobs of the development database into the test queue.
@@ -63,6 +68,7 @@ describe('Debug jobs (e2e)', () => {
     await queue.obliterate({ force: true });
 
     app = await startApi(TEST_REDIS_URL);
+    login = await logIn(app);
     const { User, Repository } = app.get(PrismaService).db.orm.public;
     const user = await User.create({
       name: 'E2E',
@@ -79,6 +85,7 @@ describe('Debug jobs (e2e)', () => {
   });
 
   afterAll(async () => {
+    await login?.remove();
     await app
       ?.get(PrismaService)
       .db.orm.public.User.where({ id: userId })
@@ -95,7 +102,7 @@ describe('Debug jobs (e2e)', () => {
     expect(created.body).toEqual({ id, status: 'QUEUED' });
     expect((await queue.getJob(id))?.data).toEqual({ debugJobId: id });
 
-    const http = request(app.getHttpServer());
+    const http = login.client;
     const { body: job } = await http.get(`${JOBS_URL}/${id}`).expect(200);
     expect(job).toMatchObject({ id, status: 'QUEUED', ...input });
     const { body: list } = await http.get(`${JOBS_URL}?limit=1`).expect(200);
@@ -112,7 +119,7 @@ describe('Debug jobs (e2e)', () => {
   it('returns 404 for unknown repositories and jobs', async () => {
     await post({ ...newJob(), repositoryId: randomUUID() }).expect(404);
     const url = `${JOBS_URL}/${randomUUID()}`;
-    const http = request(app.getHttpServer());
+    const http = login.client;
     await http.get(url).expect(404);
     await http.patch(`${url}/status`).send({ status: 'FAILED' }).expect(404);
   });
@@ -128,14 +135,14 @@ describe('Debug jobs (e2e)', () => {
     expect(ids.size).toBe(1);
 
     const [id] = ids;
-    await request(app.getHttpServer())
+    await login.client
       .patch(`${JOBS_URL}/${id}/status`)
       .send({ status: 'CANCELLED' })
       .expect(200);
     const next = await post(input).expect(201);
     expect(next.body.id).not.toBe(id);
     // Reopening the first would leave two unfinished duplicates.
-    await request(app.getHttpServer())
+    await login.client
       .patch(`${JOBS_URL}/${id}/status`)
       .send({ status: 'PENDING' })
       .expect(409);
@@ -204,9 +211,7 @@ describe('Debug jobs (e2e)', () => {
       const id = await submit(oldSha);
       await waitForStatus(id, 'COMPLETED');
 
-      const { body } = await request(app.getHttpServer()).get(
-        `${JOBS_URL}/${id}`,
-      );
+      const { body } = await login.client.get(`${JOBS_URL}/${id}`);
       expect(body).toMatchObject({
         commitSha: oldSha,
         checkedOutSha: oldSha,

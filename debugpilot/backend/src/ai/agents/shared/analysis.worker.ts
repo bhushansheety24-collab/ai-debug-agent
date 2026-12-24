@@ -1,7 +1,9 @@
 import {
   BeforeApplicationShutdown,
+  Inject,
   Logger,
   OnApplicationBootstrap,
+  Optional,
 } from '@nestjs/common';
 import {
   isNotConnectionError,
@@ -14,6 +16,7 @@ import { createRedisConnection } from '../../../redis/redis.connection.js';
 import { AiError } from '../../types/ai-error.js';
 import { AnalysisError, type AnalysisAgent } from './analysis-agent.js';
 import type { AnalysisPayload } from './analysis.queue.js';
+import { StepObserver } from './step-observer.js';
 
 /**
  * Runs an agent's requested analyses in the worker process, one at a time. Each
@@ -25,6 +28,10 @@ export abstract class AnalysisWorker
   private readonly logger = new Logger(this.constructor.name);
   private connection?: Redis;
   private worker?: Worker<AnalysisPayload>;
+
+  @Optional()
+  @Inject(StepObserver)
+  private readonly observer?: StepObserver;
 
   protected constructor(
     private readonly queueName: string,
@@ -66,6 +73,7 @@ export abstract class AnalysisWorker
       this.logger.error(error.detail);
       throw new AnalysisError(error.message);
     }
+    await this.observer?.completed(job.data.debugJobId);
   }
 
   /** Called after every failed attempt, also when a worker kept crashing. */

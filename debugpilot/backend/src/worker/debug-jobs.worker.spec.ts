@@ -10,11 +10,13 @@ function setup() {
   const DebugJob = fakeModel();
   DebugJob.updateFirst.mockResolvedValue({ id: 'job-1' });
   const prepare = vi.fn().mockResolvedValue(undefined);
+  const completed = vi.fn();
   const worker = new DebugJobsWorker(
     { db: { orm: { public: { DebugJob } } } } as never as PrismaService,
     { prepare } as never as RepositoryCheckoutService,
+    { completed },
   );
-  return { DebugJob, worker, prepare };
+  return { DebugJob, worker, prepare, completed };
 }
 
 function queueJob(fields: Partial<Job> = {}): Job<DebugJobPayload> {
@@ -30,8 +32,9 @@ describe('DebugJobsWorker', () => {
   beforeAll(() => Logger.overrideLogger(false));
 
   it('moves a job to ANALYZING, checks it out, then to COMPLETED', async () => {
-    const { worker, DebugJob, prepare } = setup();
+    const { worker, DebugJob, prepare, completed } = setup();
     await worker.process(queueJob());
+    expect(completed).toHaveBeenCalledExactlyOnceWith('job-1');
     expect(DebugJob.where).toHaveBeenCalledWith({ id: 'job-1' });
     expect(DebugJob.updateFirst.mock.calls).toEqual([
       [{ status: 'ANALYZING' }],

@@ -1,4 +1,11 @@
-import { IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateDebugJobDto {
   @IsUUID()
@@ -17,4 +24,9 @@ export class CreateDebugJobDto {
     message: 'commitSha must be a full or abbreviated Git commit SHA',
   })
   commitSha: string;
+
+  /** Runs all steps up to the review by itself. */
+  @IsOptional()
+  @IsBoolean()
+  autoRun?: boolean;
 }

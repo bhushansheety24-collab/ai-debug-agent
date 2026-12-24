@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { DebugJob } from '../../../debug-jobs/debug-job-status.js';
 import type { AnalysisState, AnalysisStore } from './analysis-store.js';
 import type { AnalysisQueue } from './analysis.queue.js';
@@ -33,8 +33,8 @@ export class AnalysisRequests {
   ) {}
 
   /**
-   * Enqueues an analysis, unless one is already waiting or running. `check` may
-   * throw to refuse a job.
+   * Enqueues an analysis, unless one is already waiting or running. Results that
+   * are based on the previous one are cleared. `check` may throw to refuse a job.
    */
   async request(
     debugJobId: string,
@@ -45,20 +45,25 @@ export class AnalysisRequests {
     const previous = this.store.stateOf(job);
     const isPending =
       previous.status === 'QUEUED' || previous.status === 'IN_PROGRESS';
-    let current = previous;
     if (!isPending) {
+      if (this.store.hasBusyDependents(job)) {
+        throw new ConflictException(
+          'A later step is using the current result; wait until it has finished',
+        );
+      }
       // Stored first, because the worker acts only on QUEUED analyses.
-      current = { status: 'QUEUED', error: null, result: null };
-      await this.store.set(job.id, current);
+      await this.store.enqueue(job.id, [previous.status]);
     }
     try {
       // Also when pending: brings back an entry lost with Redis data.
       await this.queue.add(job.id);
     } catch (error) {
-      if (!isPending) await this.store.set(job.id, previous);
+      if (!isPending) await this.store.restore(job);
       throw error;
     }
-    return current;
+    return isPending
+      ? previous
+      : { status: 'QUEUED', error: null, result: null };
   }
 
   async find(debugJobId: string): Promise<AnalysisState> {

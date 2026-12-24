@@ -54,7 +54,10 @@ export class DebugJobsService implements OnModuleInit {
     let job: DebugJob | null;
     let created = true;
     try {
-      job = await DebugJob.create(input);
+      job = await DebugJob.create({
+        ...input,
+        autoRun: dto.autoRun ?? false,
+      });
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       created = false;

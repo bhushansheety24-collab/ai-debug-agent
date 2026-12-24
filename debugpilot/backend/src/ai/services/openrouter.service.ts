@@ -5,7 +5,17 @@ import { intFromEnv } from '../../common/env.js';
 import { AiError } from '../types/ai-error.js';
 
 const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MAX_ATTEMPTS = 3;
+/**
+ * Used unless OPENROUTER_MODEL is set. All are free. The last one lets
+ * OpenRouter pick any free model, in case the others are gone or busy.
+ */
+export const DEFAULT_MODELS = [
+  'nvidia/nemotron-3.5-super-vl:free',
+  'z-ai/glm-5.3:free',
+  'google/gemma-4-31b-it:free',
+  'openrouter/free',
+];
+const MIN_ATTEMPTS = 3;
 /** Bounds the cost of one request. Includes any hidden reasoning tokens. */
 const MAX_COMPLETION_TOKENS = 8_000;
 /** Rate limited or overloaded: no answer was produced, so none is paid for. */
@@ -23,22 +33,30 @@ const errorSchema = z.object({
   code: z.number().optional().catch(undefined),
   message: z.string().catch('no message'),
 });
-const responseSchema = z.object({
+/** One event of the streamed answer, or the body of an error response. */
+const eventSchema = z.object({
+  model: z.string().optional().catch(undefined),
   error: errorSchema.nullish(),
   choices: z
     .array(
       z.object({
         error: errorSchema.nullish(),
         finish_reason: z.string().nullish(),
-        message: z.object({ content: z.string().nullish() }).optional(),
+        delta: z.object({ content: z.string().nullish() }).nullish(),
       }),
     )
     .optional(),
   usage: z
     .object({ prompt_tokens: z.number(), completion_tokens: z.number() })
-    .optional()
+    .nullish()
     .catch(undefined),
 });
+
+/** A failed attempt. Without a status, the request itself went wrong. */
+interface Failure {
+  error: AiError;
+  status?: number;
+}
 
 /** Sends chat completions to OpenRouter. Reusable by any graph node. */
 @Injectable()
@@ -46,55 +64,101 @@ export class OpenRouterService {
   private readonly logger = new Logger(OpenRouterService.name);
   private readonly timeoutMs =
     intFromEnv('OPENROUTER_TIMEOUT_SECONDS', 60) * 1000;
+  private readonly switchMs = intFromEnv('OPENROUTER_SWITCH_SECONDS', 5) * 1000;
 
   /**
-   * Returns the model's answer as text, which the caller must validate. Always
-   * rejects with an AiError. The timeout covers all attempts together.
+   * Returns the answer of the first model that gives a complete one, as text
+   * that the caller must validate. Moves on to the next model when one fails or
+   * goes silent. Always rejects with an AiError.
    */
   async complete(request: CompletionRequest): Promise<string> {
     const apiKey = process.env['OPENROUTER_API_KEY']?.trim();
-    const model = process.env['OPENROUTER_MODEL']?.trim();
-    if (!apiKey || !model) {
+    if (!apiKey) {
       throw new AiError('NOT_CONFIGURED', 'The AI service is not configured', {
-        detail: `${apiKey ? 'OPENROUTER_MODEL' : 'OPENROUTER_API_KEY'} is not set`,
+        detail: 'OPENROUTER_API_KEY is not set',
       });
     }
-
+    const models = configuredModels();
+    const attempts = Math.max(MIN_ATTEMPTS, models.length);
     const deadline = Date.now() + this.timeoutMs;
     const signal = AbortSignal.timeout(this.timeoutMs);
-    try {
-      for (let attempt = 1; ; attempt++) {
-        const result = await this.send(request, apiKey, model, signal);
-        if ('content' in result) return result.content;
 
-        const { error, status } = result;
-        const delayMs =
+    for (let attempt = 1; ; attempt++) {
+      const model = models[(attempt - 1) % models.length]!;
+      const result = await this.attempt(request, apiKey, model, signal);
+      if ('content' in result) return result.content;
+
+      const { error, status } = result;
+      // A rejected key is rejected for every model.
+      if (signal.aborted || status === 401) throw error;
+      let delayMs = 0;
+      if (attempt >= models.length) {
+        // Every model has failed. Waiting helps only with temporary limits.
+        delayMs =
           error.retryAfter === undefined
-            ? 1_000 * 2 ** (attempt - 1)
+            ? 1_000 * 2 ** (attempt - models.length)
             : error.retryAfter * 1_000;
         if (
           !isRetryable(status, error.retryAfter) ||
-          attempt === MAX_ATTEMPTS ||
+          attempt === attempts ||
           Date.now() + delayMs >= deadline
         ) {
           throw error;
         }
-        this.logger.warn(
-          `Attempt ${attempt}/${MAX_ATTEMPTS} failed (${error.detail}); retrying in ${delayMs}ms`,
-        );
-        await sleep(delayMs, undefined, { signal });
       }
+      const next = models[attempt % models.length]!;
+      this.logger.warn(
+        `${model} failed (${error.detail}); trying ${next}${delayMs ? ` in ${delayMs}ms` : ''}`,
+      );
+      if (delayMs) await sleep(delayMs);
+    }
+  }
+
+  /** Asks one model, giving up once it sends nothing for switchMs. */
+  private async attempt(
+    request: CompletionRequest,
+    apiKey: string,
+    model: string,
+    signal: AbortSignal,
+  ): Promise<{ content: string } | Failure> {
+    const silence = new AbortController();
+    const timer = setTimeout(() => silence.abort(), this.switchMs);
+    try {
+      return await this.send(
+        request,
+        apiKey,
+        model,
+        AbortSignal.any([signal, silence.signal]),
+        () => timer.refresh(),
+      );
     } catch (error) {
-      if (error instanceof AiError) throw error;
-      if (signal.aborted) {
-        throw new AiError('TIMEOUT', 'The AI service took too long to answer', {
-          detail: `no answer within ${this.timeoutMs}ms`,
-        });
+      if (error instanceof AiError) return { error };
+      if (signal.aborted || silence.signal.aborted) {
+        return {
+          error: new AiError(
+            'TIMEOUT',
+            'The AI service took too long to answer',
+            {
+              detail: signal.aborted
+                ? `no complete answer within ${this.timeoutMs}ms`
+                : `no response for ${this.switchMs}ms`,
+            },
+          ),
+        };
       }
       const { cause, message } = error as Error;
-      throw new AiError('UNAVAILABLE', 'The AI service is unavailable', {
-        detail: clean(cause instanceof Error ? cause.message : message, apiKey),
-      });
+      return {
+        error: new AiError('UNAVAILABLE', 'The AI service is unavailable', {
+          detail: clean(
+            cause instanceof Error ? cause.message : message,
+            apiKey,
+          ),
+        }),
+      };
+    } finally {
+      clearTimeout(timer);
+      // Closes the connection if the answer was abandoned half-way.
+      silence.abort();
     }
   }
 
@@ -103,7 +167,8 @@ export class OpenRouterService {
     apiKey: string,
     model: string,
     signal: AbortSignal,
-  ): Promise<{ content: string } | { error: AiError; status: number }> {
+    onActivity: () => void,
+  ): Promise<{ content: string } | Failure> {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
@@ -112,6 +177,8 @@ export class OpenRouterService {
       },
       body: JSON.stringify({
         model,
+        // Shows early whether the model is answering at all.
+        stream: true,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -126,63 +193,87 @@ export class OpenRouterService {
       // Never pass the key on to another host.
       redirect: 'error',
     });
-    const text = await response.text();
-    const parsed = responseSchema.safeParse(parseJson(text));
-    const body = parsed.success ? parsed.data : undefined;
-
-    const choice = body?.choices?.[0];
-    // OpenRouter also reports failures of the model with status 200, at the top
-    // level or next to a partial answer.
-    const failure = body?.error ?? choice?.error;
-    if (!response.ok || failure) {
-      const status = response.ok ? (failure?.code ?? 502) : response.status;
-      const message = clean(failure?.message ?? 'no message', apiKey);
-      return {
+    const failed = (
+      status: number,
+      error?: z.infer<typeof errorSchema> | null,
+    ): Failure => ({
+      status,
+      error: toAiError(
         status,
-        error: toAiError(
-          status,
-          `status ${status}: ${message}`,
-          parseRetryAfter(response.headers.get('retry-after')),
-        ),
-      };
+        `status ${status}: ${clean(error?.message ?? 'no message', apiKey)}`,
+        parseRetryAfter(response.headers.get('retry-after')),
+      ),
+    });
+    if (!response.ok) {
+      return failed(response.status, parseEvent(await response.text())?.error);
     }
 
-    const content = choice?.message?.content;
-    if (choice?.finish_reason === 'error') {
-      throw new AiError('UNAVAILABLE', 'The AI service is unavailable', {
-        detail: 'the model stopped with an error',
-      });
+    let content = '';
+    let finishReason: string | undefined;
+    for await (const data of readEvents(response)) {
+      onActivity();
+      if (data === '[DONE]') break;
+      const event = parseEvent(data);
+      const choice = event?.choices?.[0];
+      // Once a model has started, its failures arrive with status 200.
+      const error = event?.error ?? choice?.error;
+      if (error) return failed(error.code ?? 502, error);
+      content += choice?.delta?.content ?? '';
+      finishReason = choice?.finish_reason ?? finishReason;
+      if (event?.usage) {
+        const { prompt_tokens, completion_tokens } = event.usage;
+        this.logger.log(
+          `${clean(event.model ?? model, apiKey)} used ${prompt_tokens} input and ${completion_tokens} output tokens`,
+        );
+      }
     }
-    // "length" and "content_filter" leave an incomplete answer.
-    if (
-      !content ||
-      ['length', 'content_filter'].includes(choice?.finish_reason ?? '')
-    ) {
+    if (finishReason === 'error') return failed(502);
+    // "length", "content_filter" or no reason at all: the answer is incomplete.
+    if (!content || finishReason !== 'stop') {
       throw new AiError(
         'INVALID_RESPONSE',
         'The AI service returned an unusable answer',
         {
-          detail: choice
-            ? `no complete answer, finish reason ${clean(String(choice.finish_reason), apiKey)}`
-            : 'unexpected response format',
+          detail: `no complete answer, finish reason ${clean(finishReason ?? 'missing', apiKey)}`,
         },
-      );
-    }
-    if (body?.usage) {
-      const { prompt_tokens, completion_tokens } = body.usage;
-      this.logger.log(
-        `${model} used ${prompt_tokens} input and ${completion_tokens} output tokens`,
       );
     }
     return { content };
   }
 }
 
-function isRetryable(status: number, retryAfter?: number): boolean {
+/** Models in order of preference. */
+function configuredModels(): string[] {
+  const models = (process.env['OPENROUTER_MODEL'] ?? '')
+    .split(',')
+    .map((model) => model.trim())
+    .filter(Boolean);
+  return models.length > 0 ? models : DEFAULT_MODELS;
+}
+
+/**
+ * Yields the data of each server-sent event. Comments, which OpenRouter sends
+ * while a model is still silent, are skipped.
+ */
+async function* readEvents(response: Response): AsyncGenerator<string> {
+  if (!response.body) return;
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of response.body) {
+    buffer += decoder.decode(chunk as Uint8Array, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop()!;
+    for (const line of lines) {
+      if (line.startsWith('data:')) yield line.slice(5).trim();
+    }
+  }
+}
+
+function isRetryable(status: number | undefined, retryAfter?: number): boolean {
   // A 402 with Retry-After means that running requests fill the spending
   // budget for a moment. Without it, credit is missing.
   return (
-    RETRYABLE_STATUSES.has(status) ||
+    (status !== undefined && RETRYABLE_STATUSES.has(status)) ||
     (status === 402 && retryAfter !== undefined)
   );
 }
@@ -212,9 +303,9 @@ function toAiError(
   });
 }
 
-function parseJson(text: string): unknown {
+function parseEvent(text: string): z.infer<typeof eventSchema> | undefined {
   try {
-    return JSON.parse(text);
+    return eventSchema.parse(JSON.parse(text));
   } catch {
     return undefined;
   }

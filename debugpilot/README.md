@@ -104,8 +104,9 @@ Set in `backend/.env`, which is git-ignored. The frontend needs none.
 | `REDIS_URL`                  | `redis://localhost:6379`    | Redis connection string                                             |
 | `PORT`                       | `3000`                      | API port                                                            |
 | `OPENROUTER_API_KEY`         | None                        | OpenRouter key, see below. Required for AI analysis                 |
-| `OPENROUTER_MODEL`           | None                        | OpenRouter model ID. Required for AI analysis                       |
-| `OPENROUTER_TIMEOUT_SECONDS` | `60`                        | Limit for one analysis, including retries                           |
+| `OPENROUTER_MODEL`           | Free models, see below      | Models in order of preference, separated by commas                  |
+| `OPENROUTER_SWITCH_SECONDS`  | `5`                         | Silence after which the next model is tried                         |
+| `OPENROUTER_TIMEOUT_SECONDS` | `60`                        | Limit for one analysis, all models included                         |
 | `GITHUB_TOKEN`               | None                        | Raises GitHub's API limit, see below                                |
 | `WORKSPACE_ROOT`             | `~/.debugpilot/workspaces`  | Where the worker checks out repositories                            |
 | `WORKSPACE_TTL_HOURS`        | `24`                        | How long to keep a finished job's workspace                         |
@@ -122,22 +123,37 @@ Node.js needs in order to use it.
 
 Everything except `POST /ai/analyze` works without this.
 
-1. Create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
-   Set a credit limit on it, because the endpoint has no authentication and each
-   call may cost money.
-2. Choose a model at [openrouter.ai/models](https://openrouter.ai/models),
-   preferably one that supports structured outputs, and copy its ID
-   (`vendor/model`).
-3. Set both in `backend/.env` and restart the API:
+1. Create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys),
+   with a credit limit if your account has credit.
+2. Set it in `backend/.env` and restart the API:
 
    ```bash
    OPENROUTER_API_KEY=<your key>
-   OPENROUTER_MODEL=<vendor/model>
    ```
+
+By default only free models are used, in this order:
+
+1. `nvidia/nemotron-3.5-super-vl:free`
+2. `z-ai/glm-5.3:free`
+3. `google/gemma-4-31b-it:free`
+4. `openrouter/free`, which lets OpenRouter pick any free model
+
+The next model is tried at once if one is unavailable, rate limited or gives an
+incomplete answer, and after `OPENROUTER_SWITCH_SECONDS` if it sends nothing. A
+model that has started answering may take longer, as long as it keeps sending:
+free models often need 5 to 40 seconds for a whole answer.
+
+Free models are often busy, and accounts that never bought credit get 50 free
+requests per day. Each model tried can count as one. To use other models, set
+`OPENROUTER_MODEL`, for example to
+`z-ai/glm-5.3:free,openrouter/free`. Models without `:free` cost money. With a
+model that thinks silently before it answers, raise `OPENROUTER_SWITCH_SECONDS`.
 
 The key stays in the backend and is removed from log messages. The submitted
 error and code are sent to OpenRouter and the provider of the model, so do not
-submit secrets. LangGraph also sends them to LangSmith if you set
+submit secrets. Providers of free models may train on them; you can disallow that
+in your [OpenRouter privacy settings](https://openrouter.ai/settings/privacy),
+which leaves fewer models. LangGraph also sends them to LangSmith if you set
 `LANGSMITH_TRACING=true`.
 
 ## GitHub integration
@@ -255,12 +271,12 @@ Failures have the form `{ "statusCode", "error", "message" }`:
 | ------ | ------------------ | ------------------------------------------------------- |
 | `502`  | `INVALID_RESPONSE` | The model's answer was malformed or incomplete          |
 | `502`  | `UNAVAILABLE`      | OpenRouter failed, or rejected the key, model or credit |
-| `503`  | `NOT_CONFIGURED`   | The key or model is not set                             |
+| `503`  | `NOT_CONFIGURED`   | The key is not set                                      |
 | `503`  | `RATE_LIMITED`     | Try again later, after `Retry-After` seconds if present |
 | `504`  | `TIMEOUT`          | No answer in time                                       |
 
-The API log has the exact cause and the duration of each analysis. Rate limits
-and overloads are tried up to three times within the time limit.
+The API log has the exact cause and the duration of each analysis. It
+also shows which models were tried.
 
 The analysis is a LangGraph graph, `START -> aiOrchestrator -> validateResponse
 -> END`. To add an agent, see `src/ai/graph/debugging.graph.ts`.

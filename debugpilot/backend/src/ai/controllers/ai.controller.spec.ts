@@ -25,7 +25,9 @@ describe('POST /api/v1/ai/analyze', () => {
     request(app.getHttpServer()).post('/api/v1/ai/analyze').send(body);
   const reply = (content: string) =>
     fetchMock.mockResolvedValue(
-      Response.json({ choices: [{ message: { content } }] }),
+      new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: 'stop' }] })}\n\n`,
+      ),
     );
 
   beforeAll(async () => {

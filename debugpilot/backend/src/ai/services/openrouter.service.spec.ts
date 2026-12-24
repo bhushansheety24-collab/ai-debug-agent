@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { OpenRouterService } from './openrouter.service.js';
+import { DEFAULT_MODELS, OpenRouterService } from './openrouter.service.js';
 
 const KEY = 'sk-or-test-key';
 const request = {
@@ -7,10 +7,16 @@ const request = {
   user: 'user input',
   responseSchema: { name: 'demo', schema: { type: 'object' } },
 };
-const answer = (content: unknown, finish_reason = 'stop') => ({
-  choices: [{ finish_reason, message: { content } }],
-  usage: { prompt_tokens: 1, completion_tokens: 2 },
-});
+/** The events of an answer, split into two parts. */
+const answer = (content: string, finish_reason: string | null = 'stop') => {
+  const events = [
+    { choices: [{ delta: { content: content.slice(0, 2) } }] },
+    { choices: [{ delta: { content: content.slice(2) }, finish_reason }] },
+    { choices: [], usage: { prompt_tokens: 1, completion_tokens: 2 } },
+  ];
+  return `: OPENROUTER PROCESSING\n\n${events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')}data: [DONE]\n\n`;
+};
+const event = (data: object) => `data: ${JSON.stringify(data)}\n\n`;
 
 describe('OpenRouterService', () => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -25,6 +31,31 @@ describe('OpenRouterService', () => {
           status,
           headers,
         }),
+    );
+  /** Sends each part after its delay in ms, then stays silent. */
+  const stream = (...parts: [number, string][]) =>
+    fetchMock.mockImplementationOnce(async (_url, init) => {
+      let timers: NodeJS.Timeout[] = [];
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          timers = parts.map(([delay, text]) =>
+            setTimeout(
+              () => controller.enqueue(new TextEncoder().encode(text)),
+              delay,
+            ),
+          );
+          init!.signal!.addEventListener('abort', () => {
+            timers.forEach(clearTimeout);
+            controller.error(init!.signal!.reason);
+          });
+        },
+      });
+      return new Response(body);
+    });
+  const usedModels = () =>
+    fetchMock.mock.calls.map(
+      ([, init]) =>
+        (JSON.parse(init?.body as string) as { model: string }).model,
     );
   const error = (code: number, message = 'why') => ({
     error: { code, message },
@@ -54,6 +85,7 @@ describe('OpenRouterService', () => {
     expect(init?.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
     expect(JSON.parse(init?.body as string)).toMatchObject({
       model: 'vendor/model',
+      stream: true,
       messages: [
         { role: 'system', content: 'system prompt' },
         { role: 'user', content: 'user input' },
@@ -65,17 +97,98 @@ describe('OpenRouterService', () => {
     });
   });
 
-  it.each(['OPENROUTER_API_KEY', 'OPENROUTER_MODEL'])(
-    'reports a missing %s without sending anything',
-    async (name) => {
-      vi.stubEnv(name, ' ');
-      await expect(complete()).rejects.toMatchObject({
-        reason: 'NOT_CONFIGURED',
-        detail: `${name} is not set`,
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+  it('reports a missing API key without sending anything', async () => {
+    vi.stubEnv('OPENROUTER_API_KEY', ' ');
+    await expect(complete()).rejects.toMatchObject({
+      reason: 'NOT_CONFIGURED',
+      detail: 'OPENROUTER_API_KEY is not set',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uses only free models by default', async () => {
+    vi.stubEnv('OPENROUTER_MODEL', '');
+    for (const status of [429, 404, 503]) respond(error(status), status);
+    respond(answer('hello'));
+    await expect(complete()).resolves.toBe('hello');
+    expect(usedModels()).toEqual(DEFAULT_MODELS);
+    for (const model of DEFAULT_MODELS) {
+      expect(model).toMatch(/:free$|^openrouter\/free$/);
+    }
+  });
+
+  describe('with several models', () => {
+    beforeEach(() => {
+      vi.stubEnv('OPENROUTER_MODEL', 'a/one, b/two');
+      vi.stubEnv('OPENROUTER_SWITCH_SECONDS', '1');
+    });
+
+    it('switches when a model never responds', async () => {
+      fetchMock.mockImplementationOnce(
+        (_url, init) =>
+          new Promise((_resolve, reject) =>
+            init!.signal!.addEventListener('abort', () =>
+              reject(init!.signal!.reason as Error),
+            ),
+          ),
+      );
+      respond(answer('hello'));
+      const startedAt = Date.now();
+      await expect(complete()).resolves.toBe('hello');
+      expect(Date.now() - startedAt).toBeLessThan(1_500);
+      expect(usedModels()).toEqual(['a/one', 'b/two']);
+    });
+
+    it('switches when a model only sends keep-alive comments', async () => {
+      stream([0, ': PROCESSING\n\n'], [600, ': PROCESSING\n\n']);
+      respond(answer('hello'));
+      await expect(complete()).resolves.toBe('hello');
+    });
+
+    it('discards the partial answer of a model that goes silent', async () => {
+      stream([0, event({ choices: [{ delta: { content: 'partial' } }] })]);
+      respond(answer('hello'));
+      await expect(complete()).resolves.toBe('hello');
+    });
+
+    it('stays with a slow model that keeps answering', async () => {
+      const part = (content: string) =>
+        event({ choices: [{ delta: { content } }] });
+      stream(
+        [0, part('a')],
+        [600, part('b')],
+        [1_200, part('c')],
+        [
+          1_800,
+          `${event({ choices: [{ finish_reason: 'stop' }] })}data: [DONE]\n`,
+        ],
+      );
+      await expect(complete()).resolves.toBe('abc');
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('switches after a truncated answer or a network error', async () => {
+      respond(answer('{"succ', 'length'));
+      respond(answer('hello'));
+      await expect(complete()).resolves.toBe('hello');
+      fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+      respond(answer('hello'));
+      await expect(complete()).resolves.toBe('hello');
+    });
+
+    it('does not try other models with a rejected key', async () => {
+      respond(error(401), 401);
+      await expect(complete()).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('fails once every model has failed', async () => {
+      respond(error(404), 404);
+      respond(error(404), 404);
+      await expect(complete()).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
 
   it.each([
     [400, 'UNAVAILABLE'],
@@ -126,9 +239,9 @@ describe('OpenRouterService', () => {
   });
 
   it('recognises errors sent with status 200', async () => {
-    respond(error(401));
+    respond(event(error(401)));
     await expect(complete()).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
-    respond({ choices: [{ ...error(400), message: { content: 'partial' } }] });
+    respond(event({ choices: [{ ...error(400), delta: { content: 'x' } }] }));
     await expect(complete()).rejects.toMatchObject({
       reason: 'UNAVAILABLE',
       detail: 'status 400: why',
@@ -139,9 +252,9 @@ describe('OpenRouterService', () => {
 
   it.each([
     ['text that is not JSON', 'oops'],
-    ['no choices', { choices: [] }],
-    ['no content', answer(null)],
-    ['content of a wrong type', answer({ a: 1 })],
+    ['no choices', event({ choices: [] })],
+    ['no content', answer('')],
+    ['an answer that breaks off', answer('{"success":', null)],
     ['a truncated answer', answer('{"success":', 'length')],
     ['a filtered answer', answer('x', 'content_filter')],
   ])('rejects %s', async (_name, body) => {

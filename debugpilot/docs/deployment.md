@@ -22,6 +22,9 @@ whoever comes first gets it. `DATABASE_URL`, `REDIS_URL`, `PORT` and
   machine itself. Put a web server or tunnel that provides HTTPS in front of it,
   passing on the `Host` header and setting `X-Forwarded-Proto` and
   `X-Forwarded-For`. `LISTEN` in `.env` changes the address and port.
+- **Tell it its public address.** Set `SITE_URL` in `.env`, such as
+  `https://debug.example.com`, and rebuild. It adds the sitemap, the canonical link
+  and the picture in link previews, which all need a full address.
 - **Update:** `git pull`, then `docker compose up -d --build`. Migrations run by
   themselves before the API starts.
 - **Back up:** `docker compose exec postgres pg_dump -U debugpilot debugpilot > backup.sql`

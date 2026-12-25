@@ -1,0 +1,14 @@
+# DebugPilot
+
+> An AI debugging agent. It takes an error message and the public GitHub repository it came from, finds the cause, proposes a fix and tests it. A person has to approve the fix before anything is sent to GitHub.
+
+The page needs an account, so there is nothing else to read here without one.
+
+## How a job runs
+
+1. Checkout: downloads the exact commit.
+2. Error analysis and code analysis: run at the same time.
+3. Root cause: explains why the error happens, with the file and line.
+4. Fix: a code change, shown as a diff.
+5. Tests: runs the tests of the project without and with the fix, in an isolated container without network.
+6. Decision: a person approves or rejects the fix. Only an approved fix can become a pull request. DebugPilot never merges it.

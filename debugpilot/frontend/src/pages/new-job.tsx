@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { api } from '../api.ts'
-import { useAction, useQuery, useTitle } from '../hooks.ts'
+import { useAction, useQuery, useMeta } from '../hooks.ts'
 import {
   Band,
   Body,
+  Breadcrumbs,
   Button,
   ErrorNotice,
   Field,
@@ -19,7 +20,10 @@ interface Values {
 
 /** `from` is the ID of a job to submit again. */
 export function NewJobPage({ from }: { from: string | null }) {
-  useTitle('Debug an error')
+  useMeta(
+    'Debug an error',
+    'Submit an error and its repository to get a cause, a fix and a test result.',
+  )
   const initial = useQuery<Values>(`new ${from}`, async () => {
     if (!from) return { repositoryUrl: '', errorMessage: '', commitSha: '' }
     const job = await api.job(from)
@@ -33,6 +37,7 @@ export function NewJobPage({ from }: { from: string | null }) {
   return (
     <>
       <Band>
+        <Breadcrumbs current="Debug an error" />
         <h1 className="font-wide text-3xl sm:text-4xl">What broke?</h1>
         <p className="mt-2 text-band-muted">
           Paste the error. You get a cause, a fix and a test result to decide

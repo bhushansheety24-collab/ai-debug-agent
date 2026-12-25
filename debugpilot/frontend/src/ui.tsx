@@ -55,6 +55,25 @@ export function Band({ children }: { children: ReactNode }) {
   )
 }
 
+/** The way back up. `current` is the page itself. */
+export function Breadcrumbs({ current }: { current: string }) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-4 text-sm">
+      <ol className="flex gap-2 text-band-muted">
+        <li>
+          <a href="#/" className="underline hover:text-band-ink">
+            Jobs
+          </a>
+        </li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page" className="truncate">
+          {current}
+        </li>
+      </ol>
+    </nav>
+  )
+}
+
 export function Body({ children }: { children: ReactNode }) {
   return <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</div>
 }

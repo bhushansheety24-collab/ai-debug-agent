@@ -15,7 +15,7 @@ import {
 } from '../api.ts'
 import { DiffView } from '../diff-view.tsx'
 import { FlightPath, stopsOf } from '../flight-path.tsx'
-import { useAction, useQuery, useTitle } from '../hooks.ts'
+import { useAction, useQuery, useMeta } from '../hooks.ts'
 import {
   checkoutStatus,
   formatDate,
@@ -31,6 +31,7 @@ import {
   Badge,
   Band,
   Body,
+  Breadcrumbs,
   Button,
   ErrorNotice,
   Field,
@@ -69,10 +70,32 @@ export function JobPage({ id }: { id: string }) {
   // The stop that was picked on the route.
   const [selected, setSelected] = useState<string>()
   const headline = job?.errorMessage.trim().split('\n')[0] ?? 'Job'
-  useTitle(headline)
+  useMeta(
+    headline,
+    'The cause, the proposed fix and the test results of one error.',
+  )
 
   if (!job) {
-    return jobQuery.error ? <ErrorNotice error={jobQuery.error} /> : <Loading />
+    if (!jobQuery.error) {
+      return (
+        <Body>
+          <Loading />
+        </Body>
+      )
+    }
+    return (
+      <>
+        <Band>
+          <Breadcrumbs current="Job" />
+          <h1 className="font-wide text-3xl sm:text-4xl">
+            This job cannot be shown
+          </h1>
+        </Band>
+        <Body>
+          <ErrorNotice error={jobQuery.error} />
+        </Body>
+      </>
+    )
   }
 
   const { label, tone } = summarize(job)
@@ -101,6 +124,7 @@ export function JobPage({ id }: { id: string }) {
   return (
     <>
       <Band>
+        <Breadcrumbs current={headline.split(':')[0]!} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-80">
             <h1 className="font-mono text-xl leading-snug font-semibold wrap-anywhere sm:text-2xl">

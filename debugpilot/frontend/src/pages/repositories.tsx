@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type Repository } from '../api.ts'
-import { useAction, useQuery, useTitle } from '../hooks.ts'
+import { useAction, useQuery, useMeta } from '../hooks.ts'
 import {
   Band,
   Body,
@@ -9,13 +9,15 @@ import {
   Field,
   INPUT,
   Loading,
+  Notice,
 } from '../ui.tsx'
 
 export function RepositoriesPage() {
-  useTitle('Repositories')
+  useMeta('Repositories', 'The GitHub repositories DebugPilot can look into.')
   const { data, error, reload } = useQuery('repositories', api.repositories)
   const add = useAction()
   const [url, setUrl] = useState('')
+  const [success, setSuccess] = useState('')
 
   return (
     <>
@@ -27,8 +29,10 @@ export function RepositoriesPage() {
           className="max-w-2xl space-y-3"
           onSubmit={(event) => {
             event.preventDefault()
+            setSuccess('')
             void add.run(async () => {
-              await api.addRepository(url.trim())
+              const { owner, name } = await api.addRepository(url.trim())
+              setSuccess(`${owner ? `${owner}/` : ''}${name} was added.`)
               setUrl('')
               reload()
             })
@@ -52,6 +56,9 @@ export function RepositoriesPage() {
             </Button>
           </div>
           <ErrorNotice error={add.error} />
+          <div role="status">
+            {success && <Notice tone="good">{success}</Notice>}
+          </div>
         </form>
         <div className="mt-8">
           <ErrorNotice error={error} />
@@ -65,7 +72,10 @@ export function RepositoriesPage() {
                 <Row
                   key={repository.id}
                   repository={repository}
-                  onDeleted={reload}
+                  onDeleted={(label) => {
+                    setSuccess(`${label} was deleted.`)
+                    reload()
+                  }}
                 />
               ))}
             </ul>
@@ -81,7 +91,7 @@ function Row({
   onDeleted,
 }: {
   repository: Repository
-  onDeleted: () => void
+  onDeleted: (label: string) => void
 }) {
   const { run, busy, error } = useAction()
   const label = owner ? `${owner}/${name}` : name
@@ -95,7 +105,7 @@ function Row({
     }
     void run(async () => {
       await api.deleteRepository(id)
-      onDeleted()
+      onDeleted(label)
     })
   }
   return (

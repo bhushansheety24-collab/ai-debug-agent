@@ -21,10 +21,13 @@ export function useRoute(): { path: string[]; query: URLSearchParams } {
   }
 }
 
-export function useTitle(title: string): void {
+export function useMeta(title: string, description: string): void {
   useEffect(() => {
     document.title = `${title} · DebugPilot`
-  }, [title])
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute('content', description)
+  }, [title, description])
 }
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type User } from '../api.ts'
 import { FlightPath, type StopState } from '../flight-path.tsx'
-import { useAction, useTitle } from '../hooks.ts'
+import { useAction, useMeta } from '../hooks.ts'
 import { Button, ErrorNotice, Field, INPUT } from '../ui.tsx'
 
 export function LoginPage({
@@ -15,7 +15,12 @@ export function LoginPage({
   const [isNew, setIsNew] = useState(canRegister)
   const { run, busy, error } = useAction()
   const title = isNew ? 'Create account' : 'Log in'
-  useTitle(title)
+  useMeta(
+    title,
+    isNew
+      ? 'Create an account to find, fix and test errors with DebugPilot.'
+      : 'Log in to DebugPilot to see your jobs and decide on fixes.',
+  )
 
   const submit = (data: FormData) => {
     const text = (name: string) => String(data.get(name))

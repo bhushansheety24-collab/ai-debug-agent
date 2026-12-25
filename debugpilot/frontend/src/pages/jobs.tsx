@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type Job } from '../api.ts'
-import { useQuery, useTitle } from '../hooks.ts'
+import { useQuery, useMeta } from '../hooks.ts'
 import { formatDate, isActive, shortSha, summarize } from '../job-state.ts'
 import { MiniPath, stopsOf } from '../flight-path.tsx'
 import {
@@ -16,7 +16,7 @@ import {
 const PAGE_SIZE = 25
 
 export function JobsPage() {
-  useTitle('Jobs')
+  useMeta('Jobs', 'Every error you have submitted, and how far each fix is.')
   const [offset, setOffset] = useState(0)
   // One more than shown tells whether there is another page.
   const jobs = useQuery(

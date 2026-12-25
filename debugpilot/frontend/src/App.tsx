@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api, LOGGED_OUT, type User } from './api.ts'
-import { useAction, useQuery, useRoute } from './hooks.ts'
+import { useAction, useMeta, useQuery, useRoute } from './hooks.ts'
 import { JobPage } from './pages/job.tsx'
 import { JobsPage } from './pages/jobs.tsx'
 import { LoginPage } from './pages/login.tsx'
 import { NewJobPage } from './pages/new-job.tsx'
 import { RepositoriesPage } from './pages/repositories.tsx'
-import { Button, ErrorNotice, Loading } from './ui.tsx'
+import { Band, Body, Button, ErrorNotice, LinkButton, Loading } from './ui.tsx'
 
 function App() {
   const session = useQuery('session', api.session)
@@ -60,14 +60,7 @@ function Shell({ user }: { user: User }) {
     window.scrollTo(0, 0)
   }, [section, id])
 
-  let page = (
-    <p className="mx-auto max-w-6xl px-4 py-16 text-muted sm:px-6">
-      This page does not exist.{' '}
-      <a href="#/" className="text-accent underline">
-        Go to the jobs
-      </a>
-    </p>
-  )
+  let page = <NotFound />
   if (!section) page = <JobsPage />
   if (section === 'new') {
     const from = query.get('from')
@@ -123,6 +116,23 @@ function Shell({ user }: { user: User }) {
         {page}
       </main>
     </div>
+  )
+}
+
+function NotFound() {
+  useMeta('Page not found', 'This page does not exist.')
+  return (
+    <>
+      <Band>
+        <p className="font-mono text-band-accent">Error 404</p>
+        <h1 className="font-wide mt-2 text-3xl sm:text-4xl">
+          This page does not exist.
+        </h1>
+      </Band>
+      <Body>
+        <LinkButton href="#/">Go to your jobs</LinkButton>
+      </Body>
+    </>
   )
 }
 

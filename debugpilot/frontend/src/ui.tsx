@@ -4,8 +4,9 @@ import type { Tone } from './job-state.ts'
 
 const BUTTONS = {
   primary:
-    'bg-accent text-on-accent hover:bg-accent-hover border-transparent font-semibold',
+    'bg-signal text-on-signal hover:bg-signal-hover border-transparent font-semibold',
   secondary: 'bg-surface text-ink border-line hover:bg-sunken font-medium',
+  band: 'bg-transparent text-band-ink border-band-raised hover:bg-band-raised font-medium',
   danger: 'bg-surface text-bad border-line hover:bg-bad-soft font-medium',
 }
 
@@ -38,9 +39,24 @@ export function LinkButton(props: ComponentProps<'a'>) {
   return (
     <a
       {...props}
-      className="inline-flex min-h-10 items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+      className="inline-flex min-h-10 items-center justify-center rounded-md bg-signal px-5 py-2 text-sm font-semibold text-on-signal transition-colors hover:bg-signal-hover"
     />
   )
+}
+
+/** The dark top of a page. */
+export function Band({ children }: { children: ReactNode }) {
+  return (
+    <div className="bg-band text-band-ink">
+      <div className="mx-auto max-w-6xl px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Body({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</div>
 }
 
 export function Spinner() {
@@ -58,6 +74,7 @@ const TONES: Record<Tone, string> = {
   good: 'bg-good-soft text-good',
   warn: 'bg-warn-soft text-warn',
   bad: 'bg-bad-soft text-bad',
+  you: 'bg-signal text-on-signal',
 }
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {

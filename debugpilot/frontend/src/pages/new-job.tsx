@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import { api } from '../api.ts'
 import { useAction, useQuery, useTitle } from '../hooks.ts'
-import { Button, ErrorNotice, Field, INPUT, Loading } from '../ui.tsx'
+import {
+  Band,
+  Body,
+  Button,
+  ErrorNotice,
+  Field,
+  INPUT,
+  Loading,
+} from '../ui.tsx'
 
 interface Values {
   repositoryUrl: string
@@ -23,17 +31,25 @@ export function NewJobPage({ from }: { from: string | null }) {
     }
   })
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Debug an error</h1>
-      <div className="mt-6">
-        <ErrorNotice error={initial.error} />
-        {initial.data ? (
-          <JobForm initial={initial.data} />
-        ) : (
-          !initial.error && <Loading />
-        )}
-      </div>
-    </div>
+    <>
+      <Band>
+        <h1 className="font-wide text-3xl sm:text-4xl">What broke?</h1>
+        <p className="mt-2 text-band-muted">
+          Paste the error. You get a cause, a fix and a test result to decide
+          on.
+        </p>
+      </Band>
+      <Body>
+        <div className="max-w-3xl">
+          <ErrorNotice error={initial.error} />
+          {initial.data ? (
+            <JobForm initial={initial.data} />
+          ) : (
+            !initial.error && <Loading />
+          )}
+        </div>
+      </Body>
+    </>
   )
 }
 

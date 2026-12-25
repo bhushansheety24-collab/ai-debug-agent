@@ -13,6 +13,8 @@ const proxy = {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The Content-Security-Policy in nginx.conf refuses embedded fonts.
+  build: { assetsInlineLimit: 0 },
   server: { proxy },
   preview: { proxy },
 })

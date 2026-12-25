@@ -61,7 +61,7 @@ function Shell({ user }: { user: User }) {
   }, [section, id])
 
   let page = (
-    <p className="text-muted">
+    <p className="mx-auto max-w-6xl px-4 py-16 text-muted sm:px-6">
       This page does not exist.{' '}
       <a href="#/" className="text-accent underline">
         Go to the jobs
@@ -78,11 +78,11 @@ function Shell({ user }: { user: User }) {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-surface">
+      <header className="bg-band text-band-ink">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:gap-x-6 sm:px-6">
-          <a href="#/" className="flex items-center gap-2.5 font-semibold">
+          <a href="#/" className="font-wide flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="size-7" />
-            DebugPilot
+            <span className="sr-only sm:not-sr-only">DebugPilot</span>
           </a>
           <nav className="flex gap-1 text-sm">
             {LINKS.map(({ href, label, section: target }) => {
@@ -92,7 +92,7 @@ function Shell({ user }: { user: User }) {
                   key={href}
                   href={href}
                   aria-current={isCurrent ? 'page' : undefined}
-                  className={`rounded-md px-2 py-2 sm:px-3 ${isCurrent ? 'bg-sunken font-medium' : 'text-muted hover:text-ink'}`}
+                  className={`rounded-md px-2 py-2 sm:px-3 ${isCurrent ? 'bg-band-raised font-medium' : 'text-band-muted hover:text-band-ink'}`}
                 >
                   {label}
                 </a>
@@ -100,8 +100,11 @@ function Shell({ user }: { user: User }) {
             })}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden text-muted sm:inline">{user.name}</span>
+            <span className="hidden text-band-muted sm:inline">
+              {user.name}
+            </span>
             <Button
+              variant="band"
               busy={logout.busy}
               onClick={() =>
                 logout.run(async () => {
@@ -115,7 +118,7 @@ function Shell({ user }: { user: User }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main>
         <ErrorNotice error={logout.error} />
         {page}
       </main>

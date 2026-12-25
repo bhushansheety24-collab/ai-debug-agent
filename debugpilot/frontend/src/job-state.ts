@@ -8,7 +8,7 @@ export const STEPS: { kind: StepKind; title: string }[] = [
   { kind: 'testRun', title: 'Tests' },
 ]
 
-export type Tone = 'neutral' | 'busy' | 'good' | 'warn' | 'bad'
+export type Tone = 'neutral' | 'busy' | 'good' | 'warn' | 'bad' | 'you'
 
 export function checkoutStatus(job: Job): StepStatus {
   if (job.checkoutStatus === 'CHECKED_OUT') return 'COMPLETED'
@@ -17,7 +17,7 @@ export function checkoutStatus(job: Job): StepStatus {
   return job.checkoutStatus === 'NOT_STARTED' ? 'QUEUED' : 'IN_PROGRESS'
 }
 
-const isBusy = (status: StepStatus) =>
+export const isBusy = (status: StepStatus) =>
   status === 'QUEUED' || status === 'IN_PROGRESS'
 
 export function isActive(job: Job): boolean {

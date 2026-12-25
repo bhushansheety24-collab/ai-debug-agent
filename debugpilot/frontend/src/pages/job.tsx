@@ -14,11 +14,13 @@ import {
   type TestRun,
 } from '../api.ts'
 import { DiffView } from '../diff-view.tsx'
+import { FlightPath, stopsOf } from '../flight-path.tsx'
 import { useAction, useQuery, useTitle } from '../hooks.ts'
 import {
   checkoutStatus,
   formatDate,
   isActive,
+  isBusy,
   percent,
   shortSha,
   STEPS,
@@ -27,6 +29,8 @@ import {
 } from '../job-state.ts'
 import {
   Badge,
+  Band,
+  Body,
   Button,
   ErrorNotice,
   Field,
@@ -62,6 +66,8 @@ export function JobPage({ id }: { id: string }) {
     return { error: error.analysis, code, review, pullRequests }
   })
   const start = useAction()
+  // The stop that was picked on the route.
+  const [selected, setSelected] = useState<string>()
   const headline = job?.errorMessage.trim().split('\n')[0] ?? 'Job'
   useTitle(headline)
 
@@ -94,13 +100,13 @@ export function JobPage({ id }: { id: string }) {
 
   return (
     <>
-      <header>
+      <Band>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-80">
-            <h1 className="font-mono text-lg font-semibold wrap-anywhere">
+            <h1 className="font-mono text-xl leading-snug font-semibold wrap-anywhere sm:text-2xl">
               {headline}
             </h1>
-            <p className="mt-2 text-sm text-muted wrap-anywhere">
+            <p className="mt-3 text-sm text-band-muted wrap-anywhere">
               {repository.data
                 ? `${repository.data.owner ? `${repository.data.owner}/` : ''}${repository.data.name}`
                 : 'Repository'}{' '}
@@ -128,6 +134,7 @@ export function JobPage({ id }: { id: string }) {
             {!active && data?.review.reviewStatus === 'PENDING' && (
               <Button
                 variant="primary"
+                className="lg:hidden"
                 onClick={() => scrollToSection('review')}
               >
                 Go to your decision
@@ -136,86 +143,152 @@ export function JobPage({ id }: { id: string }) {
             {!active && (
               <a
                 href={`#/new?from=${id}`}
-                className="inline-flex min-h-10 items-center text-sm text-accent underline"
+                className="inline-flex min-h-10 items-center text-sm text-band-ink underline"
               >
                 Submit again
               </a>
             )}
           </div>
         </div>
-        <div className="mt-4 space-y-3">
+        <details className="mt-3 text-sm">
+          <summary className="w-fit py-1 text-band-muted hover:text-band-ink">
+            Full error message
+          </summary>
+          <Output text={job.errorMessage} />
+        </details>
+        <div className="mt-8 hidden md:block">
+          <FlightPath
+            states={stopsOf(job, data?.review.reviewStatus)}
+            onSelect={(target) => {
+              setSelected(target)
+              // After it has been unfolded.
+              requestAnimationFrame(() => scrollToSection(target))
+            }}
+          />
+        </div>
+      </Band>
+      <Body>
+        <div className="mb-4 space-y-3 empty:hidden">
           <ErrorNotice error={start.error} />
           <ErrorNotice error={jobQuery.error ?? details.error} />
         </div>
-        <details className="mt-4 text-sm">
-          <summary className="py-1 text-muted">Full error message</summary>
-          <Output text={job.errorMessage} />
-        </details>
-      </header>
-
-      <div className="mt-8 gap-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <Outline job={job} review={data?.review} checkout={checkout} />
-        <div className="space-y-4">
-          <Section id="checkout" title="Checkout" status={checkout}>
-            {checkout === 'COMPLETED' ? (
-              <p className="text-sm text-muted">
-                Commit <Code>{shortSha(job.checkedOutSha)}</Code> was downloaded
-                and verified.
-              </p>
-            ) : (
-              checkout === 'FAILED' && (
+        <div className="gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="space-y-4">
+            <Section
+              id="checkout"
+              title="Checkout"
+              status={checkout}
+              folded={checkout === 'COMPLETED' && selected !== 'checkout'}
+            >
+              {checkout === 'COMPLETED' && (
+                <p className="text-sm text-muted">
+                  Commit <Code>{shortSha(job.checkedOutSha)}</Code> was
+                  downloaded and verified.
+                </p>
+              )}
+              {checkout === 'FAILED' && (
                 <Notice tone="bad">
                   {job.checkoutError ?? 'The checkout did not finish.'}
                 </Notice>
+              )}
+              {isBusy(checkout) && (
+                <Working text="Downloading the exact commit." />
+              )}
+            </Section>
+            {STEPS.map(({ kind, title }) => {
+              const status = job[`${kind}Status`]
+              const startable = canStart(job, kind, data?.review)
+              // The route above shows what comes later.
+              if (status === 'NOT_STARTED' && !startable) return null
+              return (
+                <Section
+                  key={kind}
+                  id={kind}
+                  title={title}
+                  status={status}
+                  // Once there is a fix, the way to it matters less.
+                  folded={
+                    (kind === 'errorAnalysis' || kind === 'codeAnalysis') &&
+                    status === 'COMPLETED' &&
+                    job.fixProposalStatus === 'COMPLETED' &&
+                    selected !== kind
+                  }
+                  action={
+                    startable && (
+                      <Button
+                        disabled={start.busy}
+                        onClick={() => rerun(() => api.runStep(id, kind))}
+                        aria-label={`${status === 'NOT_STARTED' ? 'Run' : 'Run again'}: ${title}`}
+                      >
+                        {status === 'NOT_STARTED' ? 'Run' : 'Run again'}
+                      </Button>
+                    )
+                  }
+                >
+                  {isBusy(status) && <Working text={WORKING[kind]} />}
+                  {status === 'FAILED' && (
+                    <Notice tone="bad">{job[`${kind}Error`]}</Notice>
+                  )}
+                  {status === 'COMPLETED' && data && (
+                    <Result
+                      kind={kind}
+                      error={data.error}
+                      code={data.code}
+                      review={data.review}
+                    />
+                  )}
+                </Section>
               )
-            )}
-          </Section>
-          {STEPS.map(({ kind, title }) => {
-            const status = job[`${kind}Status`]
-            return (
-              <Section
-                key={kind}
-                id={kind}
-                title={title}
-                status={status}
-                action={
-                  canStart(job, kind, data?.review) ? (
-                    <Button
-                      disabled={start.busy}
-                      onClick={() => rerun(() => api.runStep(id, kind))}
-                      aria-label={`${status === 'NOT_STARTED' ? 'Run' : 'Run again'}: ${title}`}
-                    >
-                      {status === 'NOT_STARTED' ? 'Run' : 'Run again'}
-                    </Button>
-                  ) : null
-                }
-              >
-                {status === 'FAILED' && (
-                  <Notice tone="bad">{job[`${kind}Error`]}</Notice>
-                )}
-                {status === 'COMPLETED' && data && (
-                  <Result
-                    kind={kind}
-                    error={data.error}
-                    code={data.code}
-                    review={data.review}
-                  />
-                )}
-              </Section>
-            )
-          })}
-          {data && !active && (
-            <Decide
-              key={data.review.fixId}
-              jobId={id}
-              review={data.review}
-              pullRequests={data.pullRequests}
-              onChanged={reload}
-            />
-          )}
+            })}
+          </div>
+          <div className="mt-4 lg:mt-0">
+            <div className="lg:sticky lg:top-6">
+              {data && !active ? (
+                <Decide
+                  key={data.review.fixId}
+                  jobId={id}
+                  review={data.review}
+                  pullRequests={data.pullRequests}
+                  onChanged={reload}
+                />
+              ) : (
+                <Section id="review" title="Your decision">
+                  <p className="text-sm text-muted">
+                    Nothing to do yet. You decide once a fix has been tested,
+                    and nothing goes to GitHub before that.
+                  </p>
+                </Section>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      </Body>
     </>
+  )
+}
+
+const WORKING: Record<StepKind, string> = {
+  errorAnalysis: 'Reading the error and its stack trace.',
+  codeAnalysis: 'Looking through the files behind the error.',
+  rootCauseAnalysis: 'Tracing the wrong value back to where it came from.',
+  fixProposal: 'Writing the change.',
+  testRun: "Running the project's tests without and with the fix.",
+}
+
+function Working({ text }: { text: string }) {
+  return (
+    <div>
+      <p className="text-sm text-muted">{text}</p>
+      <div aria-hidden="true" className="mt-4 space-y-2.5">
+        {['w-11/12', 'w-3/4', 'w-1/2'].map((width, index) => (
+          <div
+            key={width}
+            style={{ animationDelay: `${index * 200}ms` }}
+            className={`h-3 rounded bg-sunken motion-safe:animate-scan ${width}`}
+          />
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -249,51 +322,9 @@ const STATUS: Record<StepStatus, { label: string; tone: Tone }> = {
 
 const REVIEW: Record<Review['reviewStatus'], { label: string; tone: Tone }> = {
   NOT_READY: { label: 'Not ready', tone: 'neutral' },
-  PENDING: { label: 'Your decision', tone: 'warn' },
+  PENDING: { label: 'Your move', tone: 'you' },
   APPROVED: { label: 'Approved', tone: 'good' },
   REJECTED: { label: 'Rejected', tone: 'bad' },
-}
-
-function Outline({
-  job,
-  review,
-  checkout,
-}: {
-  job: Job
-  review: Review | undefined
-  checkout: StepStatus
-}) {
-  const items = [
-    { id: 'checkout', title: 'Checkout', ...STATUS[checkout] },
-    ...STEPS.map(({ kind, title }) => ({
-      id: kind,
-      title,
-      ...STATUS[job[`${kind}Status`]],
-    })),
-    {
-      id: 'review',
-      title: 'Review',
-      ...REVIEW[review?.reviewStatus ?? 'NOT_READY'],
-    },
-  ]
-  return (
-    <nav aria-label="Steps" className="hidden lg:block">
-      <ol className="sticky top-6 border-l border-line">
-        {items.map(({ id, title, label, tone }) => (
-          <li key={id}>
-            <button
-              type="button"
-              className="flex w-full flex-col items-start gap-1 py-2 pl-4 text-left text-sm hover:text-accent"
-              onClick={() => scrollToSection(id)}
-            >
-              <span className="font-medium">{title}</span>
-              <Badge tone={tone}>{label}</Badge>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  )
 }
 
 function Section({
@@ -302,6 +333,7 @@ function Section({
   status,
   badge = status && STATUS[status],
   action,
+  folded = false,
   children,
 }: {
   id: string
@@ -309,22 +341,37 @@ function Section({
   status?: StepStatus
   badge?: { label: string; tone: Tone }
   action?: ReactNode
+  /** Whether the content starts out hidden. */
+  folded?: boolean
   children?: ReactNode
 }) {
+  const [toggled, setToggled] = useState<boolean>()
+  const isOpen = toggled ?? !folded
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="scroll-mt-6 rounded-lg border border-line bg-surface px-4 py-4 sm:px-6"
+      className={`scroll-mt-6 rounded-lg border border-line bg-surface px-4 sm:px-6 ${isOpen ? 'py-4' : 'py-1.5'}`}
     >
       <div className="flex min-h-10 flex-wrap items-center gap-3">
-        <h2 id={`${id}-title`} className="font-semibold">
+        <h2 id={`${id}-title`} className="font-wide text-lg">
           {title}
         </h2>
         {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
-        <div className="ml-auto">{action}</div>
+        <div className="ml-auto flex gap-2">
+          {(folded || toggled !== undefined) && (
+            <Button
+              aria-expanded={isOpen}
+              aria-label={`${isOpen ? 'Hide' : 'Show'}: ${title}`}
+              onClick={() => setToggled(!isOpen)}
+            >
+              {isOpen ? 'Hide' : 'Show'}
+            </Button>
+          )}
+          {isOpen && action}
+        </div>
       </div>
-      <div className="mt-3 space-y-4 empty:hidden">{children}</div>
+      {isOpen && <div className="mt-3 space-y-4 empty:hidden">{children}</div>}
     </section>
   )
 }
@@ -505,24 +552,37 @@ function TestsResult({ run }: { run: TestRun }) {
       <p className="text-sm text-muted">
         <Code>{run.command}</Code> in an isolated container without network.
       </p>
-      <TestOutput title="Without the fix" result={run.before} />
-      <TestOutput title="With the fix" result={run.after} />
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <TestOutcome title="Without the fix" result={run.before} />
+        <TestOutcome title="With the fix" result={run.after} />
+      </div>
+      <TestOutput title="Output without the fix" result={run.before} />
+      <TestOutput title="Output with the fix" result={run.after} />
     </>
   )
 }
 
+function TestOutcome({ title, result }: { title: string; result: TestResult }) {
+  let detail = `exit code ${result.exitCode}`
+  if (result.timedOut) detail = 'ran out of time'
+  return (
+    <div
+      className={`rounded-md px-4 py-3 ${result.passed ? 'bg-good-soft text-good' : 'bg-bad-soft text-bad'}`}
+    >
+      <p className="text-sm">{title}</p>
+      <p className="font-wide text-2xl">{result.passed ? 'Pass' : 'Fail'}</p>
+      <p className="text-sm">
+        {(result.durationMs / 1000).toFixed(1)} s, {detail}
+      </p>
+    </div>
+  )
+}
+
 function TestOutput({ title, result }: { title: string; result: TestResult }) {
-  let outcome = result.passed
-    ? 'passed'
-    : `failed, exit code ${result.exitCode}`
-  if (result.timedOut) outcome = 'ran out of time'
   return (
     <details className="text-sm">
-      <summary className="py-1">
-        {title}: {outcome}{' '}
-        <span className="text-muted">
-          in {(result.durationMs / 1000).toFixed(1)} s
-        </span>
+      <summary className="w-fit py-1 text-muted hover:text-ink">
+        {title}
       </summary>
       <Output text={result.output || 'No output'} />
     </details>
@@ -567,7 +627,7 @@ function Decide({
     })
 
   return (
-    <Section id="review" title="Review" badge={REVIEW[reviewStatus]}>
+    <Section id="review" title="Your decision" badge={REVIEW[reviewStatus]}>
       {reviewStatus === 'NOT_READY' && (
         <p className="text-sm text-muted">{blockers.join('. ')}.</p>
       )}
@@ -604,7 +664,7 @@ function Decide({
         <div className="space-y-4">
           {reviewStatus !== 'APPROVED' && blockers.length === 0 && (
             <p className="text-sm">
-              Read the change and the test results above, then decide.
+              Read the change and the test results, then decide.
             </p>
           )}
           {warnings.length > 0 && reviewStatus !== 'APPROVED' && (

@@ -57,6 +57,14 @@ flowchart LR
 
 Everything before your decision runs by itself. [Read more](debugpilot/docs/how-it-works.md)
 
+## Architecture
+
+![Architecture: the browser reaches the web server and the API, which saves to PostgreSQL and queues jobs in Redis. The worker runs the agents, using GitHub, OpenRouter and an isolated test sandbox](debugpilot/docs/images/architecture.png)
+
+The worker is separate from the API because a run takes a minute or more. It stops
+after the tests; only the API opens a pull request, and only for a fix that a person
+approved.
+
 ## Quick start
 
 You need [Docker](https://www.docker.com/products/docker-desktop) and a free
